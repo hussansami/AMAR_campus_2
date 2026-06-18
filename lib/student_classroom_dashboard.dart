@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
-import 'student_resource_page.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:intl/intl.dart';
+import 'resource_page.dart';
+import 'student_announcement_page.dart';
+import 'student_assignment_page.dart';
 
 class StudentClassroomDashboard extends StatefulWidget {
   final int classroomId;
@@ -17,10 +21,74 @@ class StudentClassroomDashboard extends StatefulWidget {
 }
 
 class _StudentClassroomDashboardState extends State<StudentClassroomDashboard> {
+  String _selectedView = "Dashboard";
+  List<Map<String, dynamic>> _results = [];
+  List<Map<String, dynamic>> _attendanceHistory = [];
+  double _attendancePercentage = 0.0;
+  bool _isLoading = false;
+
+  Future<void> _fetchResults() async {
+    setState(() => _isLoading = true);
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user != null) {
+      final data = await Supabase.instance.client
+          .from('student_marks')
+          .select('marks, exam(exam_name)')
+          .eq('student_id', user.id);
+      if (mounted)
+        setState(() => _results = List<Map<String, dynamic>>.from(data));
+    }
+    setState(() => _isLoading = false);
+  }
+
+  // Attendance Fetch Function (সঠিক বানান 'classroom_id' ব্যবহার করা হয়েছে)
+  Future<void> _fetchAttendance() async {
+    setState(() => _isLoading = true);
+    final user = Supabase.instance.client.auth.currentUser;
+
+    if (user != null) {
+      try {
+        // Step 1: student_classroom টেবিল থেকে স্টুডেন্ট আইডি বের করা
+        final studentClassData = await Supabase.instance.client
+            .from('student_classroom')
+            .select('id')
+            .eq('student_id', user.id)
+            .eq('classroom_id', widget.classroomId) // সঠিক বানান
+            .single();
+
+        final int myStudentId = studentClassData['id'];
+
+        // Step 2: attendance টেবিল থেকে ডেটা আনা
+        final data = await Supabase.instance.client
+            .from('attendance')
+            .select('date, status')
+            .eq('classroom_id', widget.classroomId) // সঠিক বানান
+            .eq('student_id', myStudentId)
+            .order('date', ascending: false);
+
+        if (mounted) {
+          int presentCount = 0;
+          for (var item in data) {
+            if (item['status'] == 'Present') presentCount++;
+          }
+          setState(() {
+            _attendanceHistory = List<Map<String, dynamic>>.from(data);
+            _attendancePercentage = data.isNotEmpty
+                ? (presentCount / data.length) * 100
+                : 0.0;
+          });
+        }
+      } catch (e) {
+        debugPrint("Error fetching attendance: $e");
+      }
+    }
+    setState(() => _isLoading = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F111A), // আগের কালার থিম
+      backgroundColor: const Color(0xFF0F111A),
       appBar: AppBar(
         title: Text(
           widget.classroomName,
@@ -31,78 +99,13 @@ class _StudentClassroomDashboardState extends State<StudentClassroomDashboard> {
         ),
         backgroundColor: Colors.transparent,
         elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
-        actions: [
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert, color: Colors.white),
-            color: const Color(0xFF1E1E1E),
-            onSelected: (value) {
-              if (value == 'teacher_info') {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text("Teacher Info clicked (UI Demo)"),
-                  ),
-                );
-              }
-            },
-            itemBuilder: (BuildContext context) => [
-              const PopupMenuItem<String>(
-                value: 'teacher_info',
-                child: Text(
-                  "Teacher Info",
-                  style: TextStyle(color: Colors.white),
-                ),
-              ),
-            ],
-          ),
-        ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(20.0),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ১. Latest Notice বক্স
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: Colors.orangeAccent.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.orangeAccent.withOpacity(0.3)),
-              ),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.campaign_rounded,
-                        color: Colors.orangeAccent,
-                        size: 24,
-                      ),
-                      SizedBox(width: 8),
-                      Text(
-                        "Latest Notice",
-                        style: TextStyle(
-                          color: Colors.orangeAccent,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 8),
-                  Text(
-                    "Tomorrow's class will be held online at 10:00 AM via Google Meet.",
-                    style: TextStyle(color: Colors.white70, fontSize: 14),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // ২. Resources এবং Assignments ফোল্ডার পাশাপাশি
+            _buildLatestNotice(context),
+            const SizedBox(height: 25),
             Row(
               children: [
                 Expanded(
@@ -111,11 +114,7 @@ class _StudentClassroomDashboardState extends State<StudentClassroomDashboard> {
                     Icons.folder_copy_rounded,
                     "Resources",
                     Colors.blueAccent,
-                    StudentResourcePage(
-                      classroomId: widget.classroomId,
-                      classroomName: widget
-                          .classroomName, // এই লাইনে নাম পাঠানো ঠিক করা হয়েছে
-                    ),
+                    ResourcePage(classroomId: widget.classroomId.toString()),
                   ),
                 ),
                 const SizedBox(width: 15),
@@ -125,101 +124,172 @@ class _StudentClassroomDashboardState extends State<StudentClassroomDashboard> {
                     Icons.task_rounded,
                     "Assignments",
                     Colors.greenAccent,
-                    Container(),
+                    StudentAssignmentPage(classroomId: widget.classroomId),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 15),
-
-            // ৩. লম্বা Result ফোল্ডার
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.05),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.white.withOpacity(0.1)),
-              ),
-              child: const Row(
-                children: [
-                  Icon(
-                    Icons.analytics_rounded,
-                    size: 30,
-                    color: Colors.purpleAccent,
-                  ),
-                  SizedBox(width: 15),
-                  Text(
-                    "Result",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                    ),
-                  ),
-                  Spacer(),
-                  Icon(
-                    Icons.arrow_forward_ios_rounded,
-                    color: Colors.white30,
-                    size: 18,
-                  ),
-                ],
-              ),
-            ),
-            const Spacer(),
-
-            // ৪. নিচে হাইলাইটেড অ্যাটেনডেন্স বক্স
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-              decoration: BoxDecoration(
-                color: Colors.blueAccent.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(25),
-                border: Border.all(color: Colors.blueAccent.withOpacity(0.3)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
+            const SizedBox(height: 25),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildActionButton(
+                    Icons.check_circle_rounded,
                     "Attendance",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                    ),
+                    Colors.purpleAccent,
+                    () {
+                      setState(() => _selectedView = "Attendance");
+                      _fetchAttendance();
+                    },
                   ),
-                  Row(
-                    children: [
-                      const Text(
-                        ":",
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 15,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Text(
-                          "85%",
-                          style: TextStyle(
-                            color: Color(0xFF0F111A),
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
+                ),
+                const SizedBox(width: 15),
+                Expanded(
+                  child: _buildActionButton(
+                    Icons.analytics_rounded,
+                    "Result",
+                    Colors.pinkAccent,
+                    () {
+                      setState(() => _selectedView = "Result");
+                      _fetchResults();
+                    },
+                  ),
+                ),
+              ],
+            ),
+            if (_selectedView != "Dashboard") ...[
+              const SizedBox(height: 25),
+              _selectedView == "Result"
+                  ? _buildResultView()
+                  : _buildAttendanceView(),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAttendanceView() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.purpleAccent.withOpacity(0.3)),
+      ),
+      child: _isLoading
+          ? const Center(
+              child: CircularProgressIndicator(color: Colors.purpleAccent),
+            )
+          : Column(
+              children: [
+                Text(
+                  "Attendance: ${_attendancePercentage.toStringAsFixed(1)}%",
+                  style: const TextStyle(
+                    color: Colors.purpleAccent,
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                _attendanceHistory.isEmpty
+                    ? const Text(
+                        "No records found.",
+                        style: TextStyle(color: Colors.white54),
+                      )
+                    : ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: _attendanceHistory.length,
+                        separatorBuilder: (ctx, i) =>
+                            const Divider(color: Colors.white10),
+                        itemBuilder: (ctx, i) => ListTile(
+                          title: Text(
+                            _attendanceHistory[i]['date'] ?? "",
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                          trailing: Text(
+                            _attendanceHistory[i]['status'] ?? "",
+                            style: TextStyle(
+                              color:
+                                  _attendanceHistory[i]['status'] == 'Present'
+                                  ? Colors.green
+                                  : Colors.red,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                       ),
-                    ],
+              ],
+            ),
+    );
+  }
+
+  Widget _buildResultView() {
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.pinkAccent.withOpacity(0.3)),
+      ),
+      child: _isLoading
+          ? const Center(
+              child: CircularProgressIndicator(color: Colors.pinkAccent),
+            )
+          : ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _results.length,
+              itemBuilder: (ctx, i) => ListTile(
+                title: Text(
+                  _results[i]['exam']['exam_name'] ?? 'Unknown',
+                  style: const TextStyle(color: Colors.white),
+                ),
+                trailing: Text(
+                  "${_results[i]['marks'] ?? 0}",
+                  style: const TextStyle(
+                    color: Colors.pinkAccent,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
                   ),
-                ],
+                ),
+              ),
+            ),
+    );
+  }
+
+  Widget _buildActionButton(
+    IconData icon,
+    String title,
+    Color color,
+    VoidCallback onTap,
+  ) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 110,
+        decoration: BoxDecoration(
+          color: _selectedView == title
+              ? color.withOpacity(0.2)
+              : Colors.white.withOpacity(0.05),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: _selectedView == title
+                ? color
+                : Colors.white.withOpacity(0.05),
+          ),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 30, color: color),
+            const SizedBox(height: 8),
+            Text(
+              title,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
               ),
             ),
           ],
@@ -228,26 +298,94 @@ class _StudentClassroomDashboardState extends State<StudentClassroomDashboard> {
     );
   }
 
+  Widget _buildLatestNotice(BuildContext context) {
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: Supabase.instance.client
+          .from('announcements')
+          .stream(primaryKey: ['id'])
+          .eq('classroom_id', widget.classroomId)
+          .order('created_at', ascending: false)
+          .limit(1),
+      builder: (context, snapshot) {
+        String noticeText = "No announcements yet.";
+        String dateText = "";
+        if (snapshot.hasData && snapshot.data!.isNotEmpty) {
+          noticeText = snapshot.data![0]['content'];
+          DateTime date = DateTime.parse(snapshot.data![0]['created_at']);
+          dateText = DateFormat('MMM d, h:mm a').format(date);
+        }
+        return GestureDetector(
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => StudentAnnouncementPage(
+                classroomId: widget.classroomId,
+                classroomName: widget.classroomName,
+              ),
+            ),
+          ),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Colors.orangeAccent.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.orangeAccent.withOpacity(0.3)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.campaign_rounded, color: Colors.orangeAccent),
+                    SizedBox(width: 8),
+                    Text(
+                      "Latest Notice",
+                      style: TextStyle(
+                        color: Colors.orangeAccent,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  noticeText,
+                  style: const TextStyle(color: Colors.white70),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (dateText.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    dateText,
+                    style: const TextStyle(color: Colors.white30, fontSize: 11),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildGridFolder(
     BuildContext context,
     IconData icon,
     String title,
     Color color,
-    Widget nextPage,
+    Widget next,
   ) {
     return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => nextPage),
-        );
-      },
+      onTap: () =>
+          Navigator.push(context, MaterialPageRoute(builder: (_) => next)),
       child: Container(
-        height: 130,
+        height: 140,
         decoration: BoxDecoration(
           color: Colors.white.withOpacity(0.05),
-          borderRadius: BorderRadius.circular(25),
-          border: Border.all(color: Colors.white.withOpacity(0.1)),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: Colors.white.withOpacity(0.05)),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -259,7 +397,6 @@ class _StudentClassroomDashboardState extends State<StudentClassroomDashboard> {
               style: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.bold,
-                fontSize: 16,
               ),
             ),
           ],

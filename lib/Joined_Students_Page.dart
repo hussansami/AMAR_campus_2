@@ -4,7 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 class JoinedStudentsPage extends StatelessWidget {
   final String classroomId;
-  JoinedStudentsPage({required this.classroomId});
+  const JoinedStudentsPage({super.key, required this.classroomId});
 
   @override
   Widget build(BuildContext context) {
@@ -22,8 +22,9 @@ class JoinedStudentsPage extends StatelessWidget {
             )
             .eq('classroom_id', classroomId),
         builder: (context, AsyncSnapshot snapshot) {
-          if (!snapshot.hasData)
+          if (!snapshot.hasData) {
             return Center(child: CircularProgressIndicator());
+          }
           final students = snapshot.data as List;
 
           return Column(

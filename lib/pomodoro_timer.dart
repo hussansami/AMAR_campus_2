@@ -74,17 +74,13 @@ class _PomodoroTimerWidgetState extends State<PomodoroTimerWidget> {
       padding: const EdgeInsets.all(24),
       width: double.infinity,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xff1e1b4b), Color(0xff0f172a)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: Colors.white, // Background set to White
         borderRadius: BorderRadius.circular(32),
-        border: Border.all(color: const Color(0xff312e81), width: 1.5),
+        border: Border.all(color: Colors.grey.shade200, width: 1.5),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xff6366f1).withOpacity(0.15),
-            blurRadius: 30,
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 20,
             spreadRadius: 2,
           ),
         ],
@@ -97,12 +93,10 @@ class _PomodoroTimerWidgetState extends State<PomodoroTimerWidget> {
             style: const TextStyle(
               fontWeight: FontWeight.bold,
               fontSize: 16,
-              color: Color(0xffa5b4fc),
-              letterSpacing: 0.5,
+              color: Color(0xff6366f1),
             ),
           ),
           const SizedBox(height: 24),
-
           Stack(
             alignment: Alignment.center,
             children: [
@@ -112,7 +106,7 @@ class _PomodoroTimerWidgetState extends State<PomodoroTimerWidget> {
                 child: CircularProgressIndicator(
                   value: _secondsRemaining / (_isBreakMode ? 5 * 60 : 25 * 60),
                   strokeWidth: 8,
-                  backgroundColor: Colors.white10,
+                  backgroundColor: Colors.grey.shade200,
                   color: const Color(0xff6366f1),
                 ),
               ),
@@ -121,68 +115,51 @@ class _PomodoroTimerWidgetState extends State<PomodoroTimerWidget> {
                 style: const TextStyle(
                   fontSize: 44,
                   fontWeight: FontWeight.w900,
-                  letterSpacing: 1,
+                  color: Colors.black87,
                 ),
               ),
             ],
           ),
-
           const SizedBox(height: 32),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _isTimerRunning
-                      ? Colors.deepOrange
-                      : const Color(0xff6366f1),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 28,
-                    vertical: 12,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                onPressed: _toggleTimer,
-                child: Text(
-                  _isTimerRunning ? 'Pause' : 'Start',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _isTimerRunning
+                  ? Colors.deepOrange
+                  : const Color(0xff6366f1),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
               ),
-            ],
+            ),
+            onPressed: _toggleTimer,
+            child: Text(_isTimerRunning ? 'Pause' : 'Start'),
           ),
           const SizedBox(height: 20),
-          const Divider(color: Colors.white10),
-          const SizedBox(height: 10),
+          const Divider(color: Colors.black12),
           Wrap(
             alignment: WrapAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
+            spacing: 12,
             children: [
               TextButton(
-                onPressed: () =>
-                    _startPomodoro(20, false, "20-Min Sprint! Lock In ⚡"),
+                onPressed: () => _startPomodoro(20, false, "20-Min Sprint!"),
                 child: const Text(
                   '20m Session',
-                  style: TextStyle(color: Colors.grey, fontSize: 12),
+                  style: TextStyle(color: Colors.black54),
                 ),
               ),
               TextButton(
-                onPressed: () =>
-                    _startPomodoro(45, false, "Deep Grind Mode Active 🛠️"),
+                onPressed: () => _startPomodoro(45, false, "Deep Grind Mode!"),
                 child: const Text(
                   '45m Session',
-                  style: TextStyle(color: Colors.grey, fontSize: 12),
+                  style: TextStyle(color: Colors.black54),
                 ),
               ),
               TextButton(
-                onPressed: () =>
-                    _startPomodoro(5, true, "Break Time! Hydrate 🥤"),
+                onPressed: () => _startPomodoro(5, true, "Break Time!"),
                 child: const Text(
                   'Break (5m)',
-                  style: TextStyle(color: Colors.grey, fontSize: 12),
+                  style: TextStyle(color: Colors.black54),
                 ),
               ),
             ],

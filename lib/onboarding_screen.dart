@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'dart:ui'; // Glass effect-এর জন্য
+import 'dart:ui';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -16,20 +16,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color.fromARGB(
-        255,
-        63,
-        104,
-        166,
-      ), // গাঢ় নীল ব্যাকগ্রাউন্ড
+      backgroundColor: const Color(0xFF0F111A), // ড্যাশবোর্ডের থিম কালার
       body: SafeArea(
         child: Column(
           children: [
-            // লোগো
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 30),
-                child: Image.asset('assets/logo_1.png', width: 150),
+            // লোগো সেকশন: বড় লোগো এবং ফিক্সড হাইট
+            SizedBox(
+              height: 180, // লোগোর জন্য বরাদ্দ জায়গা
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 20),
+                  child: FittedBox(
+                    fit: BoxFit.contain,
+                    child: Image.asset(
+                      'assets/logo_1.png',
+                      width: 300,
+                    ), // লোগোর সাইজ বাড়ানো হয়েছে
+                  ),
+                ),
               ),
             ),
 
@@ -67,16 +71,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             SmoothPageIndicator(
               controller: _controller,
               count: 3,
-              effect: const WormEffect(
-                activeDotColor: Colors.white,
-                dotColor: Colors.white30,
+              effect: ExpandingDotsEffect(
+                activeDotColor: Colors.blueAccent,
+                dotColor: Colors.white.withOpacity(0.2),
+                dotHeight: 8,
+                dotWidth: 8,
               ),
             ),
-            const SizedBox(height: 30),
+            const SizedBox(height: 40),
 
             // বাটন এরিয়া
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
+              padding: const EdgeInsets.fromLTRB(30, 0, 30, 50),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -85,7 +91,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         Navigator.pushReplacementNamed(context, '/login'),
                     child: const Text(
                       "Skip",
-                      style: TextStyle(color: Colors.white70, fontSize: 16),
+                      style: TextStyle(color: Colors.white54, fontSize: 16),
                     ),
                   ),
                   ElevatedButton(
@@ -95,13 +101,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       } else {
                         _controller.nextPage(
                           duration: const Duration(milliseconds: 300),
-                          curve: Curves.ease,
+                          curve: Curves.easeInOut,
                         );
                       }
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: Colors.blue[900],
+                      backgroundColor: Colors.blueAccent,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 30,
+                        vertical: 15,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(15),
+                      ),
                     ),
                     child: Text(isLastPage ? "Get Started" : "Next"),
                   ),
@@ -120,23 +133,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     required String image,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 30),
       child: Column(
         children: [
           Expanded(child: Image.asset(image, fit: BoxFit.contain)),
-          const SizedBox(height: 20),
+          const SizedBox(height: 40),
 
-          // এখানে গ্লাস ইফেক্ট বক্সটি যোগ করা হয়েছে
+          // গ্লাস ইফেক্ট বক্স
           ClipRRect(
-            borderRadius: BorderRadius.circular(30),
+            borderRadius: BorderRadius.circular(25),
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
               child: Container(
                 padding: const EdgeInsets.all(25),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: Colors.white.withOpacity(0.2)),
+                  color: Colors.white.withOpacity(0.05),
+                  borderRadius: BorderRadius.circular(25),
+                  border: Border.all(color: Colors.white.withOpacity(0.1)),
                 ),
                 child: Column(
                   children: [
@@ -149,13 +162,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       ),
                       textAlign: TextAlign.center,
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 15),
                     Text(
                       description,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 15,
                         color: Colors.white70,
+                        height: 1.5,
                       ),
                     ),
                   ],

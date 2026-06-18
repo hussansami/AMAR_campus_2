@@ -84,7 +84,9 @@ class _ResourcePageState extends State<ResourcePage> {
 
   // ফাইল আপলোডের ফাংশন
   Future<void> _showUploadDialog() async {
-    FilePickerResult? result = await FilePicker.platform.pickFiles();
+    FilePickerResult? result = await FilePicker.platform.pickFiles(
+      withData: true,
+    );
     if (result != null && result.files.single.bytes != null) {
       TextEditingController nameController = TextEditingController(
         text: result.files.single.name,

@@ -26,9 +26,20 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            const SizedBox(height: 50),
-            Image.asset('assets/logo_1.png', height: 80),
-            const SizedBox(height: 20),
+            // লোগো সেকশন: বড় লোগো এবং ফিক্সড হাইট
+            SizedBox(
+              height: 160,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 20),
+                  child: FittedBox(
+                    fit: BoxFit.contain,
+                    child: Image.asset('assets/logo_1.png', width: 300),
+                  ),
+                ),
+              ),
+            ),
+
             Expanded(
               child: Container(
                 padding: const EdgeInsets.all(25),
@@ -41,8 +52,20 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 child: SingleChildScrollView(
                   child: Column(
+                    crossAxisAlignment:
+                        CrossAxisAlignment.start, // টেক্সট বাম দিকে রাখার জন্য
                     children: [
-                      const SizedBox(height: 20),
+                      // Welcome text যোগ করা হয়েছে
+                      const Text(
+                        "Welcome back to\nAmar Campus!",
+                        style: TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0D47A1),
+                        ),
+                      ),
+                      const SizedBox(height: 25),
+
                       TextField(
                         controller: _emailController,
                         decoration: const InputDecoration(
@@ -131,14 +154,16 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                       ),
-                      TextButton(
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const SignUpScreen(),
+                      Center(
+                        child: TextButton(
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const SignUpScreen(),
+                            ),
                           ),
+                          child: const Text("Don't have an account? Sign Up"),
                         ),
-                        child: const Text("Don't have an account? Sign Up"),
                       ),
                     ],
                   ),

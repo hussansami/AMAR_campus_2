@@ -28,9 +28,20 @@ class _SignUpScreenState extends State<SignUpScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            const SizedBox(height: 30),
-            Image.asset('assets/logo_1.png', height: 70),
-            const SizedBox(height: 20),
+            // লোগো সেকশন: বড় লোগো এবং ফিক্সড হাইট
+            SizedBox(
+              height: 140,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 20),
+                  child: FittedBox(
+                    fit: BoxFit.contain,
+                    child: Image.asset('assets/logo_1.png', width: 300),
+                  ),
+                ),
+              ),
+            ),
+
             Expanded(
               child: Container(
                 padding: const EdgeInsets.all(25),
@@ -43,7 +54,19 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 ),
                 child: SingleChildScrollView(
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // ওয়েলকাম টেক্সট
+                      const Text(
+                        "Welcome to\nAmar Campus!",
+                        style: TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0D47A1),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+
                       TextField(
                         controller: _nameController,
                         decoration: const InputDecoration(

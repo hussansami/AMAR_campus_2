@@ -1,15 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'assignment_submission_page.dart';
+import 'student_submit_page.dart';
 
 class StudentAssignmentPage extends StatefulWidget {
   final int classroomId;
-  final String classroomName;
-  const StudentAssignmentPage({
-    super.key,
-    required this.classroomId,
-    required this.classroomName,
-  });
+  // কনস্ট্রাক্টরটি এমনভাবে রাখা হয়েছে যেন ক্লাসরুম আইডি পাস করলেই হয়, আলাদা অ্যাসাইনমেন্ট আইডি প্রয়োজন নেই।
+  const StudentAssignmentPage({super.key, required this.classroomId});
 
   @override
   State<StudentAssignmentPage> createState() => _StudentAssignmentPageState();
@@ -17,178 +13,148 @@ class StudentAssignmentPage extends StatefulWidget {
 
 class _StudentAssignmentPageState extends State<StudentAssignmentPage> {
   final _supabase = Supabase.instance.client;
-  List<Map<String, dynamic>> _assignments = [];
-  bool _isLoading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _fetchStudentTasks();
-  }
-
-  Future<void> _fetchStudentTasks() async {
-    try {
-      final data = await _supabase
-          .from('assignments')
-          .select('*')
-          .eq('classroom_id', widget.classroomId)
-          .order('created_at', ascending: false);
-      if (mounted) {
-        setState(() {
-          _assignments = data;
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  String _calculateTimeRemaining(String dueDateStr) {
-    DateTime due = DateTime.parse(dueDateStr);
-    Duration diff = due.difference(DateTime.now());
-    if (diff.isNegative) return "Time Over";
-    if (diff.inDays > 0) return "${diff.inDays} days left";
-    if (diff.inHours > 0) return "${diff.inHours} hours left";
-    return "${diff.inMinutes} mins left";
-  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF0F111A),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(
-              top: 60,
-              left: 20,
-              right: 20,
-              bottom: 10,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  widget.classroomName,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.greenAccent.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: Colors.greenAccent.withOpacity(0.3),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // ব্যাক বাটন ও হেডার
+              Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(
+                      Icons.arrow_back_ios_new,
+                      color: Colors.white,
+                      size: 20,
                     ),
+                    onPressed: () => Navigator.pop(context),
                   ),
-                  child: const Text(
-                    "Student Assignment Board",
+                  const Text(
+                    "Class Assignments",
                     style: TextStyle(
-                      color: Colors.greenAccent,
+                      color: Colors.white,
+                      fontSize: 22,
                       fontWeight: FontWeight.bold,
-                      fontSize: 12,
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: _isLoading
-                ? const Center(
-                    child: CircularProgressIndicator(color: Colors.greenAccent),
-                  )
-                : _assignments.isEmpty
-                ? const Center(
-                    child: Text(
-                      "No assignments here.",
-                      style: TextStyle(color: Colors.grey),
-                    ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 10,
-                    ),
-                    itemCount: _assignments.length,
-                    itemBuilder: (context, index) {
-                      final assign = _assignments[index];
-                      String timeLeft = _calculateTimeRemaining(
-                        assign['due_date'],
-                      );
-                      bool isOver = timeLeft == "Time Over";
+                ],
+              ),
+              const SizedBox(height: 25),
 
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 15),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.02),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: isOver
-                                ? Colors.redAccent.withOpacity(0.2)
-                                : Colors.greenAccent.withOpacity(0.15),
-                          ),
+              Expanded(
+                child: StreamBuilder<List<Map<String, dynamic>>>(
+                  stream: _supabase
+                      .from('assignments')
+                      .stream(primaryKey: ['id'])
+                      .eq('classroom_id', widget.classroomId)
+                      .order('created_at', ascending: false),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(
+                        child: CircularProgressIndicator(
+                          color: Colors.purpleAccent,
                         ),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.all(16),
-                          leading: Icon(
-                            Icons.folder_open_rounded,
-                            color: isOver
-                                ? Colors.redAccent
-                                : Colors.greenAccent,
-                            size: 32,
-                          ),
-                          title: Text(
-                            assign['title'],
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
+                      );
+                    }
+
+                    if (snapshot.hasError) {
+                      return Center(
+                        child: Text(
+                          "Error: ${snapshot.error}",
+                          style: const TextStyle(color: Colors.redAccent),
+                        ),
+                      );
+                    }
+
+                    final assignments = snapshot.data ?? [];
+
+                    if (assignments.isEmpty) {
+                      return const Center(
+                        child: Text(
+                          "No assignments posted yet!",
+                          style: TextStyle(color: Colors.white38, fontSize: 15),
+                        ),
+                      );
+                    }
+
+                    return ListView.builder(
+                      itemCount: assignments.length,
+                      itemBuilder: (context, i) {
+                        final item = assignments[i];
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 15),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.03),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: Colors.white.withOpacity(0.06),
                             ),
                           ),
-                          subtitle: Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Text(
-                              "Last Date: ${assign['due_date'].toString().substring(0, 16)}",
-                              style: const TextStyle(
-                                color: Colors.white38,
-                                fontSize: 12,
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 8,
+                            ),
+                            leading: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: Colors.purpleAccent.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(
+                                Icons.folder_open_rounded,
+                                color: Colors.purpleAccent,
+                                size: 24,
                               ),
                             ),
-                          ),
-                          trailing: Text(
-                            timeLeft,
-                            style: TextStyle(
-                              color: isOver
-                                  ? Colors.redAccent
-                                  : Colors.greenAccent,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
+                            title: Text(
+                              item['title'] ?? 'Untitled Assignment',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
-                          ),
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  AssignmentSubmissionPage(assignment: assign),
+                            subtitle: Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text(
+                                "Last Date: ${item['due_date'] ?? 'N/A'}",
+                                style: const TextStyle(
+                                  color: Colors.white38,
+                                  fontSize: 13,
+                                ),
+                              ),
                             ),
+                            trailing: const Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              color: Colors.white24,
+                              size: 16,
+                            ),
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      StudentSubmitPage(assignment: item),
+                                ),
+                              );
+                            },
                           ),
-                        ),
-                      );
-                    },
-                  ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

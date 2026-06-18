@@ -28,15 +28,20 @@ class _TodoListWidgetState extends State<TodoListWidget> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xff111827),
+        color: Colors.white, // Background set to White
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const Text(
             '✅ Task Board',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: Colors.black87,
+            ),
           ),
           const SizedBox(height: 12),
           Row(
@@ -44,6 +49,7 @@ class _TodoListWidgetState extends State<TodoListWidget> {
               Expanded(
                 child: TextField(
                   controller: _taskController,
+                  style: const TextStyle(color: Colors.black87),
                   decoration: const InputDecoration(
                     hintText: 'Add campus task...',
                     border: InputBorder.none,
@@ -59,7 +65,7 @@ class _TodoListWidgetState extends State<TodoListWidget> {
               ),
             ],
           ),
-          const Divider(color: Colors.white10),
+          const Divider(color: Colors.black12),
           ListView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -69,6 +75,7 @@ class _TodoListWidgetState extends State<TodoListWidget> {
                 title: Text(
                   _todoItems[index]['task'],
                   style: TextStyle(
+                    color: Colors.black87,
                     decoration: _todoItems[index]['isDone']
                         ? TextDecoration.lineThrough
                         : null,
@@ -76,6 +83,7 @@ class _TodoListWidgetState extends State<TodoListWidget> {
                 ),
                 value: _todoItems[index]['isDone'],
                 activeColor: const Color(0xff6366f1),
+                checkColor: Colors.white,
                 onChanged: (val) {
                   setState(() {
                     _todoItems[index]['isDone'] = val;

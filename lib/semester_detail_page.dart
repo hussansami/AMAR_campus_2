@@ -360,7 +360,7 @@ class _SemesterDetailPageState extends State<SemesterDetailPage> {
           child: FloatingActionButton.extended(
             onPressed:
                 _showCreateClassroomSheet, // ক্লিক করলে ডাটা এন্ট্রি ইন-অ্যাপ অপশন খুলবে
-            backgroundColor: Colors.purpleAccent,
+            backgroundColor: const Color.fromARGB(255, 60, 24, 66),
             icon: const Icon(Icons.add_box_rounded, color: Colors.white),
             label: const Text(
               "CREATE CLASSROOM",
