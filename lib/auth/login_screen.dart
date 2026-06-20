@@ -26,7 +26,6 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // লোগো সেকশন: বড় লোগো এবং ফিক্সড হাইট
             SizedBox(
               height: 160,
               child: Center(
@@ -39,7 +38,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
             ),
-
             Expanded(
               child: Container(
                 padding: const EdgeInsets.all(25),
@@ -52,10 +50,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 child: SingleChildScrollView(
                   child: Column(
-                    crossAxisAlignment:
-                        CrossAxisAlignment.start, // টেক্সট বাম দিকে রাখার জন্য
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Welcome text যোগ করা হয়েছে
                       const Text(
                         "Welcome back to\nAmar Campus!",
                         style: TextStyle(
@@ -65,7 +61,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                       const SizedBox(height: 25),
-
                       TextField(
                         controller: _emailController,
                         decoration: const InputDecoration(
@@ -132,6 +127,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     ),
                                   );
                                 } else {
+                                  // এখানে const সরিয়ে দিয়েছি
                                   Navigator.pushReplacement(
                                     context,
                                     MaterialPageRoute(

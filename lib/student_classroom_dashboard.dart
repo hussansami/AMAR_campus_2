@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
-import 'resource_page.dart';
+import 'student_resource_page.dart';
 import 'student_announcement_page.dart';
 import 'student_assignment_page.dart';
 
@@ -31,38 +31,42 @@ class _StudentClassroomDashboardState extends State<StudentClassroomDashboard> {
     setState(() => _isLoading = true);
     final user = Supabase.instance.client.auth.currentUser;
     if (user != null) {
-      final data = await Supabase.instance.client
-          .from('student_marks')
-          .select('marks, exam(exam_name)')
-          .eq('student_id', user.id);
-      if (mounted)
-        setState(() => _results = List<Map<String, dynamic>>.from(data));
+      try {
+        final data = await Supabase.instance.client
+            .from('student_marks')
+            .select('marks, exam!inner(exam_name, classroom_id)')
+            .eq('student_id', user.id)
+            .eq('exam.classroom_id', widget.classroomId);
+
+        if (mounted) {
+          setState(() => _results = List<Map<String, dynamic>>.from(data));
+        }
+      } catch (e) {
+        debugPrint("Error fetching results: $e");
+      }
     }
     setState(() => _isLoading = false);
   }
 
-  // Attendance Fetch Function (সঠিক বানান 'classroom_id' ব্যবহার করা হয়েছে)
   Future<void> _fetchAttendance() async {
     setState(() => _isLoading = true);
     final user = Supabase.instance.client.auth.currentUser;
 
     if (user != null) {
       try {
-        // Step 1: student_classroom টেবিল থেকে স্টুডেন্ট আইডি বের করা
         final studentClassData = await Supabase.instance.client
             .from('student_classroom')
             .select('id')
             .eq('student_id', user.id)
-            .eq('classroom_id', widget.classroomId) // সঠিক বানান
+            .eq('classroom_id', widget.classroomId)
             .single();
 
         final int myStudentId = studentClassData['id'];
 
-        // Step 2: attendance টেবিল থেকে ডেটা আনা
         final data = await Supabase.instance.client
             .from('attendance')
             .select('date, status')
-            .eq('classroom_id', widget.classroomId) // সঠিক বানান
+            .eq('classroom_id', widget.classroomId)
             .eq('student_id', myStudentId)
             .order('date', ascending: false);
 
@@ -114,7 +118,10 @@ class _StudentClassroomDashboardState extends State<StudentClassroomDashboard> {
                     Icons.folder_copy_rounded,
                     "Resources",
                     Colors.blueAccent,
-                    ResourcePage(classroomId: widget.classroomId.toString()),
+                    StudentResourcePage(
+                      classroomId: widget.classroomId,
+                      classroomName: widget.classroomName,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 15),

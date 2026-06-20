@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:url_launcher/url_launcher.dart'; // ফাইল ওপেন/ডাউনলোডের জন্য ইম্পোর্ট
+import 'package:url_launcher/url_launcher.dart';
 
 class StudentResourcePage extends StatefulWidget {
   final int classroomId;
@@ -45,7 +45,6 @@ class _StudentResourcePageState extends State<StudentResourcePage> {
     }
   }
 
-  // ফাইল ওপেন বা ডাউনলোড করার মূল ফাংশন
   Future<void> _openOrDownloadFile(String? urlString, String title) async {
     if (urlString == null || urlString.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -60,7 +59,6 @@ class _StudentResourcePageState extends State<StudentResourcePage> {
     final Uri url = Uri.parse(urlString);
 
     try {
-      // ব্রাউজারে নতুন ট্যাবে ফাইলটি (PDF/Image/Link) ওপেন বা ডাউনলোড করবে
       if (await canLaunchUrl(url)) {
         await launchUrl(url, mode: LaunchMode.externalApplication);
       } else {
@@ -78,6 +76,7 @@ class _StudentResourcePageState extends State<StudentResourcePage> {
 
   @override
   Widget build(BuildContext context) {
+    // Scaffold-এ কোনো floatingActionButton প্রপার্টি দেওয়া হয়নি, তাই বাটনটি থাকবে না।
     return Scaffold(
       backgroundColor: const Color(0xFF0F111A),
       appBar: AppBar(
@@ -122,7 +121,6 @@ class _StudentResourcePageState extends State<StudentResourcePage> {
               itemCount: _lectures.length,
               itemBuilder: (context, index) {
                 final lecture = _lectures[index];
-                // আপনার ডাটাবেসের কলামের নাম অনুযায়ী 'file_url' বা সঠিক নাম দিন
                 final fileUrl = lecture['file_url'];
                 final lectureTitle = lecture['title'] ?? 'Lecture File';
 
@@ -152,10 +150,7 @@ class _StudentResourcePageState extends State<StudentResourcePage> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    // ১. পুরো লেকচার কার্ডে ক্লিক করলে ফাইল শো/ওপেন হবে
                     onTap: () => _openOrDownloadFile(fileUrl, lectureTitle),
-
-                    // ২. ডানদিকের ডাউনলোড বাটনে ক্লিক করলেও ডাউনলোড/ওপেন হবে
                     trailing: IconButton(
                       icon: const Icon(
                         Icons.file_download_rounded,

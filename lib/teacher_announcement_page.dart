@@ -21,7 +21,6 @@ class _TeacherAnnouncementPageState extends State<TeacherAnnouncementPage> {
   final TextEditingController _controller = TextEditingController();
   final _supabase = Supabase.instance.client;
 
-  // ডিলিট কনফার্মেশন পপআপ
   Future<void> _deleteAnnouncement(int id) async {
     bool? confirm = await showDialog(
       context: context,
@@ -50,6 +49,7 @@ class _TeacherAnnouncementPageState extends State<TeacherAnnouncementPage> {
 
     if (confirm == true) {
       await _supabase.from('announcements').delete().eq('id', id);
+      // এখানে স্ট্রিম ব্যবহার করায় রিফ্রেশ বা setState এর প্রয়োজন নেই
     }
   }
 
@@ -88,12 +88,13 @@ class _TeacherAnnouncementPageState extends State<TeacherAnnouncementPage> {
                   .eq('classroom_id', widget.classroomId)
                   .order('created_at', ascending: false),
               builder: (context, snapshot) {
-                if (!snapshot.hasData)
+                if (!snapshot.hasData) {
                   return const Center(
                     child: CircularProgressIndicator(
                       color: Colors.orangeAccent,
                     ),
                   );
+                }
                 final data = snapshot.data!;
                 return ListView.builder(
                   padding: const EdgeInsets.all(16),
@@ -125,9 +126,11 @@ class _TeacherAnnouncementPageState extends State<TeacherAnnouncementPage> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                DateFormat(
-                                  'MMM d, h:mm a',
-                                ).format(DateTime.parse(item['created_at'])),
+                                item['created_at'] != null
+                                    ? DateFormat('MMM d, h:mm a').format(
+                                        DateTime.parse(item['created_at']),
+                                      )
+                                    : "",
                                 style: const TextStyle(
                                   color: Colors.white38,
                                   fontSize: 12,
@@ -175,7 +178,7 @@ class _TeacherAnnouncementPageState extends State<TeacherAnnouncementPage> {
                       await _supabase.from('announcements').insert({
                         'classroom_id': widget.classroomId,
                         'content': _controller.text.trim(),
-                        'created_at': DateTime.now().toIso8601String(),
+                        // 'created_at' বাদ দেওয়া হয়েছে যাতে ডাটাবেসের ডিফল্ট টাইম কাজ করে
                       });
                       _controller.clear();
                     }

@@ -1,7 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:ui';
-import 'semester_detail_page.dart'; // নিশ্চিত করুন যে এই ফাইলটি তৈরি করা আছে
+import 'profile_page.dart';
+import 'quick_note_page.dart';
+import 'todo_list.dart';
+import 'blood_finding_page.dart';
+import 'quick_links_page.dart';
+import 'calculator_page.dart';
+import 'semester_detail_page.dart';
+import 'onboarding_screen.dart'; // assuming your main.dart handles onboarding/login
 
 class TeacherDashboard extends StatefulWidget {
   final String userName;
@@ -15,7 +22,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
   final _supabase = Supabase.instance.client;
   final TextEditingController _semesterController = TextEditingController();
   List<dynamic> _semesters = [];
-  bool _isLoading = true;
+  UniqueKey _avatarKey = UniqueKey();
 
   @override
   void initState() {
@@ -23,65 +30,61 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     _fetchSemesters();
   }
 
-  // --- SUPABASE: FETCH DATA ---
   Future<void> _fetchSemesters() async {
-    try {
-      final userId = _supabase.auth.currentUser!.id;
-      final data = await _supabase
-          .from('semesters')
-          .select()
-          .eq('user_id', userId)
-          .order('created_at', ascending: true);
-      setState(() {
-        _semesters = data;
-        _isLoading = false;
-      });
-    } catch (e) {
-      debugPrint("Error fetching: $e");
-    }
-  }
-
-  // --- SUPABASE: ADD DATA ---
-  Future<void> _addSemester(String name) async {
-    final userId = _supabase.auth.currentUser!.id;
-    await _supabase.from('semesters').insert({
-      'semester_name': name,
-      'user_id': userId,
-    });
-    _fetchSemesters();
-  }
-
-  // --- SUPABASE: RENAME DATA ---
-  Future<void> _renameSemester(int id, String newName) async {
-    await _supabase
+    final data = await _supabase
         .from('semesters')
-        .update({'semester_name': newName})
-        .eq('id', id);
-    _fetchSemesters();
+        .select()
+        .eq('user_id', _supabase.auth.currentUser!.id)
+        .order('created_at');
+    if (mounted) setState(() => _semesters = data);
   }
 
-  // --- SUPABASE: DELETE DATA ---
-  Future<void> _deleteSemester(int id) async {
-    await _supabase.from('semesters').delete().eq('id', id);
-    _fetchSemesters();
-  }
+  void _reloadAvatar() => setState(() => _avatarKey = UniqueKey());
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F111A), // Dark Navy/Black
+      backgroundColor: const Color(0xFF050B18),
+      endDrawer: _buildCustomDrawer(context), // define a new right drawer
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           child: Column(
             children: [
-              // --- HEADER SECTION ---
+              // HEADER
               Row(
                 children: [
-                  const CircleAvatar(
-                    radius: 26,
-                    backgroundColor: Colors.white10,
-                    child: Icon(Icons.person, color: Colors.white70),
+                  FutureBuilder<Map<String, dynamic>>(
+                    key: _avatarKey,
+                    future: _supabase
+                        .from('profiles')
+                        .select('avatar_url')
+                        .eq('id', _supabase.auth.currentUser!.id)
+                        .single(),
+                    builder: (context, snapshot) {
+                      String? url = snapshot.data?['avatar_url'];
+                      return GestureDetector(
+                        onTap: () async {
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const ProfilePage(),
+                            ),
+                          );
+                          _reloadAvatar();
+                        },
+                        child: CircleAvatar(
+                          radius: 26,
+                          backgroundColor: Colors.white10,
+                          backgroundImage: (url != null && url.isNotEmpty)
+                              ? NetworkImage(url)
+                              : null,
+                          child: (url == null || url.isEmpty)
+                              ? const Icon(Icons.person, color: Colors.white70)
+                              : null,
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(width: 15),
                   Text(
@@ -93,172 +96,128 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                     ),
                   ),
                   const Spacer(),
-                  // Header 3-dot Menu
-                  PopupMenuButton<String>(
-                    icon: const Icon(Icons.more_vert, color: Colors.white70),
-                    color: const Color(0xFF1C1F2E),
-                    itemBuilder: (context) => [
-                      const PopupMenuItem(
-                        value: 'profile',
-                        child: Text(
-                          "Edit Profile",
-                          style: TextStyle(color: Colors.white),
+                  Builder(
+                    builder: (context) {
+                      return IconButton(
+                        icon: const Icon(
+                          Icons.more_vert,
+                          color: Colors.white70,
                         ),
-                      ),
-                      const PopupMenuItem(
-                        value: 'logout',
-                        child: Text(
-                          "Logout",
-                          style: TextStyle(color: Colors.redAccent),
-                        ),
-                      ),
-                    ],
+                        onPressed: () => Scaffold.of(
+                          context,
+                        ).openEndDrawer(), // open right drawer
+                      );
+                    },
                   ),
                 ],
               ),
-              const SizedBox(height: 30),
+              const SizedBox(height: 10),
 
-              // --- SEMESTER LIST SECTION ---
+              // SEMESTER LIST
               Expanded(
-                child: _isLoading
-                    ? const Center(child: CircularProgressIndicator())
-                    : ListView.builder(
-                        itemCount: _semesters.length,
-                        itemBuilder: (context, index) {
-                          final item = _semesters[index];
-                          return _buildGlassFolder(
-                            item['id'],
-                            item['semester_name'],
-                          );
-                        },
-                      ),
+                flex: 2,
+                child: ListView.builder(
+                  itemCount: _semesters.length,
+                  itemBuilder: (ctx, i) => _buildFolder(_semesters[i]),
+                ),
               ),
 
-              // --- ADD SEMESTER BUTTON (FIXED AT BOTTOM) ---
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.only(top: 10, bottom: 5),
-                child: ElevatedButton.icon(
+              // ADD BUTTON
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: ElevatedButton(
                   onPressed: () => _showAddDialog(),
-                  icon: const Icon(Icons.add_rounded, size: 28),
-                  label: const Text(
-                    "Add Semester",
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-                  ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF4E54C8),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(15),
                     ),
-                    elevation: 5,
                   ),
+                  child: const Text(
+                    "Add Semester",
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ),
+              ),
+
+              // TODAY'S SCHEDULE
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  "Today's Schedule",
+                  style: TextStyle(color: Colors.white70),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Expanded(
+                flex: 1,
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.05),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.white10),
+                  ),
+                  child: _buildTodaySchedule(),
                 ),
               ),
             ],
           ),
         ),
       ),
-
-      // --- BOTTOM NAVIGATION BAR ---
       bottomNavigationBar: BottomNavigationBar(
         backgroundColor: const Color(0xFF0F111A),
-        type: BottomNavigationBarType.fixed,
         selectedItemColor: Colors.blueAccent,
         unselectedItemColor: Colors.white24,
+        type: BottomNavigationBarType.fixed,
+        onTap: (index) {
+          if (index == 1)
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const QuickNotePage()),
+            );
+          if (index == 2)
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const TodoListWidget()),
+            );
+        },
         items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home_filled), label: "Home"),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.notifications_active),
-            label: "Alert",
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.calendar_month),
-            label: "Calendar",
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.settings),
-            label: "Settings",
-          ),
+          BottomNavigationBarItem(icon: Icon(Icons.home), label: "Home"),
+          BottomNavigationBarItem(icon: Icon(Icons.note), label: "Note"),
+          BottomNavigationBarItem(icon: Icon(Icons.check_box), label: "Todo"),
         ],
       ),
     );
   }
 
-  // --- GLASSMORPHIC FOLDER WIDGET ---
-  Widget _buildGlassFolder(int id, String name) {
-    return GestureDetector(
-      onTap: () {
-        // --- নেভিগেশন লজিক ---
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) =>
-                SemesterDetailPage(semesterId: id, semesterName: name),
-          ),
-        );
-      },
+  Widget _buildFolder(dynamic item) {
+    return Material(
+      color: Colors.transparent,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 18),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(22),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-            child: Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.05),
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: Colors.white.withOpacity(0.08)),
-              ),
-              child: Row(
-                children: [
-                  ShaderMask(
-                    shaderCallback: (bounds) => const LinearGradient(
-                      colors: [Colors.orangeAccent, Colors.redAccent],
-                    ).createShader(bounds),
-                    child: const Icon(
-                      Icons.folder_rounded,
-                      size: 42,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 18),
-                  Text(
-                    name,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const Spacer(),
-                  PopupMenuButton<String>(
-                    icon: const Icon(Icons.more_horiz, color: Colors.white38),
-                    color: const Color(0xFF1C1F2E),
-                    onSelected: (val) {
-                      if (val == 'delete') _deleteSemester(id);
-                      if (val == 'rename') _showRenameDialog(id, name);
-                    },
-                    itemBuilder: (context) => [
-                      const PopupMenuItem(
-                        value: 'rename',
-                        child: Text(
-                          "Rename",
-                          style: TextStyle(color: Colors.white),
-                        ),
-                      ),
-                      const PopupMenuItem(
-                        value: 'delete',
-                        child: Text(
-                          "Delete",
-                          style: TextStyle(color: Colors.redAccent),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.05),
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: Colors.white10),
+        ),
+        child: ListTile(
+          leading: const Icon(Icons.folder, color: Colors.amber),
+          title: Text(
+            item['semester_name'],
+            style: const TextStyle(color: Colors.white),
+          ),
+          trailing: IconButton(
+            icon: const Icon(Icons.delete, color: Colors.redAccent, size: 20),
+            onPressed: () => _deleteSemester(item['id']),
+          ),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => SemesterDetailPage(
+                semesterId: item['id'],
+                semesterName: item['semester_name'],
               ),
             ),
           ),
@@ -267,70 +226,200 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     );
   }
 
-  // --- DIALOGS: ADD & RENAME ---
-  void _showAddDialog() {
-    _semesterController.clear();
-    showDialog(
-      context: context,
-      builder: (context) => _buildCustomDialog(
-        "Add Semester",
-        "Create",
-        (val) => _addSemester(val),
-      ),
+  Widget _buildTodaySchedule() {
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: _supabase
+          .from('todos')
+          .stream(primaryKey: ['id'])
+          .eq('user_id', _supabase.auth.currentUser!.id),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData)
+          return const Center(child: CircularProgressIndicator());
+
+        // আজকের ডেট ফরম্যাট করা
+        final String todayDate = DateTime.now().toString().split(' ')[0];
+
+        final todayTasks = snapshot.data!
+            .where((t) => t['due_date']?.toString().split(' ')[0] == todayDate)
+            .toList();
+
+        return ListView.builder(
+          itemCount: todayTasks.length,
+          itemBuilder: (ctx, i) => Material(
+            color: Colors.transparent,
+            child: ListTile(
+              leading: const Icon(
+                Icons.check_circle_outline,
+                color: Colors.blueAccent,
+              ),
+              title: Text(
+                todayTasks[i]['title'],
+                style: const TextStyle(color: Colors.white),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
-  void _showRenameDialog(int id, String oldName) {
-    _semesterController.text = oldName;
-    showDialog(
-      context: context,
-      builder: (context) => _buildCustomDialog(
-        "Rename Semester",
-        "Update",
-        (val) => _renameSemester(id, val),
-      ),
-    );
-  }
-
-  Widget _buildCustomDialog(
-    String title,
-    String btnText,
-    Function(String) onConfirm,
-  ) {
-    return AlertDialog(
-      backgroundColor: const Color(0xFF1C1F2E),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: Text(title, style: const TextStyle(color: Colors.white)),
-      content: TextField(
-        controller: _semesterController,
-        autofocus: true,
-        style: const TextStyle(color: Colors.white),
-        decoration: InputDecoration(
-          hintText: "Enter name",
-          hintStyle: const TextStyle(color: Colors.white24),
-          filled: true,
-          fillColor: Colors.black26,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide.none,
+  Widget _buildCustomDrawer(BuildContext context) {
+    return BackdropFilter(
+      filter: ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
+      child: Material(
+        color: Colors.transparent,
+        child: Container(
+          width: MediaQuery.of(context).size.width * 0.75,
+          margin: const EdgeInsets.only(top: 60, bottom: 20, right: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFF131520),
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: Colors.white12),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.only(top: 20),
+                  children: [
+                    ListTile(
+                      leading: const Icon(
+                        Icons.bloodtype,
+                        color: Colors.redAccent,
+                      ),
+                      title: const Text(
+                        "Find Blood",
+                        style: TextStyle(color: Colors.white70),
+                      ),
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const BloodFindingPage(),
+                          ),
+                        );
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.link, color: Colors.blueAccent),
+                      title: const Text(
+                        "Quick Links",
+                        style: TextStyle(color: Colors.white70),
+                      ),
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const QuickLinksPage(),
+                          ),
+                        );
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(
+                        Icons.calculate,
+                        color: Colors.greenAccent,
+                      ),
+                      title: const Text(
+                        "Calculator",
+                        style: TextStyle(color: Colors.white70),
+                      ),
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const CalculatorPage(),
+                          ),
+                        );
+                      },
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16.0),
+                      child: Divider(color: Colors.white24, thickness: 1),
+                    ),
+                    ListTile(
+                      leading: const Icon(
+                        Icons.logout,
+                        color: Colors.redAccent,
+                      ),
+                      title: const Text(
+                        "Logout",
+                        style: TextStyle(color: Colors.white70),
+                      ),
+                      onTap: () async {
+                        Navigator.pop(context);
+                        await _supabase.auth.signOut();
+                        // navigate back to onboarding/login
+                        Navigator.of(context).pushAndRemoveUntil(
+                          MaterialPageRoute(
+                            builder: (context) => const OnboardingScreen(),
+                          ),
+                          (route) => false,
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.only(bottom: 20.0),
+                child: Column(
+                  children: [
+                    Text(
+                      "Developed by",
+                      style: TextStyle(color: Colors.white24, fontSize: 12),
+                    ),
+                    SizedBox(height: 5),
+                    Text(
+                      "Samian Hussan • Shahala Neaz • Rasidul Houqe",
+                      style: TextStyle(
+                        color: Colors.blueAccent,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text("Cancel", style: TextStyle(color: Colors.white54)),
-        ),
-        ElevatedButton(
-          onPressed: () {
-            if (_semesterController.text.isNotEmpty) {
-              onConfirm(_semesterController.text);
-              Navigator.pop(context);
-            }
-          },
-          child: Text(btnText),
-        ),
-      ],
+    );
+  }
+
+  Future<void> _deleteSemester(int id) async {
+    await _supabase.from('semesters').delete().eq('id', id);
+    _fetchSemesters();
+  }
+
+  Future<void> _showAddDialog() async {
+    await showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text("Add Semester"),
+        content: TextField(controller: _semesterController),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              if (_semesterController.text.isNotEmpty) {
+                await _supabase.from('semesters').insert({
+                  'semester_name': _semesterController.text,
+                  'user_id': _supabase.auth.currentUser!.id,
+                });
+                _semesterController.clear();
+                _fetchSemesters();
+                Navigator.pop(context);
+              }
+            },
+            child: const Text("Add"),
+          ),
+        ],
+      ),
     );
   }
 }

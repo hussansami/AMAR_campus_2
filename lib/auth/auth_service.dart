@@ -32,7 +32,7 @@ class AuthService {
         .select()
         .eq('id', user.id)
         .single();
-    return response as Map<String, dynamic>;
+    return response;
   }
 
   // লগইন ফাংশন

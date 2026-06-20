@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:intl/intl.dart';
 
 class AssignmentPage extends StatefulWidget {
   final int assignmentId;
+
   const AssignmentPage({super.key, required this.assignmentId});
 
   @override
@@ -10,200 +13,311 @@ class AssignmentPage extends StatefulWidget {
 }
 
 class _AssignmentPageState extends State<AssignmentPage> {
-  final _supabase = Supabase.instance.client;
-
-  Map<String, dynamic>? _assignment;
-  List<dynamic> _submittedList = [];
-  List<dynamic> _pendingList = [];
-  bool _isLoading = true;
-  bool _viewSubmitted = true;
+  final supabase = Supabase.instance.client;
+  Map<String, dynamic>? assignmentData;
+  bool isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _fetchAssignmentDetails();
   }
 
-  Future<void> _loadData() async {
-    if (!mounted) return;
-    setState(() => _isLoading = true);
+  Future<void> _fetchAssignmentDetails() async {
     try {
-      final assign = await _supabase
+      final res = await supabase
           .from('assignments')
-          .select()
+          .select('title, task_description, classroom_id')
           .eq('id', widget.assignmentId)
           .single();
-
-      // প্রোফাইল ডাটা যাতে মিস না হয় তার জন্য এভাবে জয়েন করুন
-      final submitted = await _supabase
-          .from('student_submissions')
-          .select('*, profiles(full_name)')
-          .eq('assignment_id', widget.assignmentId);
-
-      final allStudents = await _supabase
-          .from('student_classroom')
-          .select('student_id, profiles(full_name)')
-          .eq('classroom_id', assign['classroom_id']);
-
       if (mounted) {
         setState(() {
-          _assignment = assign;
-          _submittedList = (submitted as List);
-          // সাবমিট করা স্টুডেন্টদের আইডি আলাদা করে ফিল্টার করা
-          List submittedIds = _submittedList
-              .map((s) => s['student_id'])
-              .toList();
-          _pendingList = (allStudents as List)
-              .where((s) => !submittedIds.contains(s['student_id']))
-              .toList();
-          _isLoading = false;
+          assignmentData = res;
+          isLoading = false;
         });
       }
     } catch (e) {
-      debugPrint("Error loading data: $e");
-      if (mounted) setState(() => _isLoading = false);
+      debugPrint("Error fetching assignment: $e");
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
+    if (isLoading)
       return const Scaffold(
         backgroundColor: Color(0xFF0F111A),
-        body: Center(child: CircularProgressIndicator()),
+        body: Center(
+          child: CircularProgressIndicator(color: Colors.cyanAccent),
+        ),
       );
-    }
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F111A),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 60, 20, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.arrow_back, color: Colors.white),
-                ),
-                Text(
-                  _assignment?['title']?.toString() ?? 'Assignment',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        backgroundColor: const Color(0xFF0F111A),
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          title: Text(
+            assignmentData?['title'] ?? "Assignment",
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
             ),
-
-            // Description Box
-            Container(
-              margin: const EdgeInsets.symmetric(vertical: 20),
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.05),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.purpleAccent.withOpacity(0.3)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    "Description",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    _assignment?['description']?.toString() ??
-                        'No description provided.',
-                    style: const TextStyle(color: Colors.white70),
-                  ),
+          ),
+        ),
+        body: Column(
+          children: [
+            _buildDescriptionBox(),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: TabBar(
+                indicatorColor: Colors.cyanAccent,
+                labelColor: Colors.cyanAccent,
+                unselectedLabelColor: Colors.white54,
+                tabs: const [
+                  Tab(text: "Submitted"),
+                  Tab(text: "Pending"),
                 ],
               ),
             ),
-
-            // Tabs
-            Row(
-              children: [
-                _tab(
-                  "Submitted (${_submittedList.length})",
-                  _viewSubmitted,
-                  () => setState(() => _viewSubmitted = true),
-                ),
-                const SizedBox(width: 10),
-                _tab(
-                  "Pending (${_pendingList.length})",
-                  !_viewSubmitted,
-                  () => setState(() => _viewSubmitted = false),
-                ),
-              ],
+            Expanded(
+              child: TabBarView(
+                children: [_buildSubmittedList(), _buildPendingList()],
+              ),
             ),
-
-            const SizedBox(height: 20),
-
-            // List Rendering with deep safety check
-            ...(_viewSubmitted ? _submittedList : _pendingList).map((item) {
-              // Safety: চেক করছে profile ম্যাপটি আছে কি না
-              final profile = item['profiles'];
-              final String name = (profile != null && profile is Map)
-                  ? (profile['full_name']?.toString() ?? 'Unknown')
-                  : 'Unknown';
-              final String id = item['student_id']?.toString() ?? 'N/A';
-
-              return Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(15),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.05),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: ListTile(
-                  leading: const Icon(Icons.person, color: Colors.purpleAccent),
-                  title: Text(
-                    name,
-                    style: const TextStyle(color: Colors.white),
-                  ),
-                  subtitle: Text(
-                    "ID: $id",
-                    style: const TextStyle(color: Colors.white54),
-                  ),
-                ),
-              );
-            }),
           ],
         ),
       ),
     );
   }
 
-  Widget _tab(String title, bool isSelected, VoidCallback onTap) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 15),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? Colors.purpleAccent
-                : Colors.white.withOpacity(0.05),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Center(
-            child: Text(
-              title,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
+  Widget _buildDescriptionBox() {
+    return Container(
+      margin: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.cyanAccent.withOpacity(0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                "Description",
+                style: TextStyle(
+                  color: Colors.cyanAccent,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
               ),
-            ),
+              IconButton(
+                icon: const Icon(Icons.edit, color: Colors.cyanAccent),
+                onPressed: () {},
+              ),
+            ],
           ),
-        ),
+          const SizedBox(height: 10),
+          Text(
+            assignmentData?['task_description'] ?? "No description.",
+            style: const TextStyle(color: Colors.white, fontSize: 15),
+          ),
+        ],
       ),
     );
+  }
+
+  Widget _buildSubmittedList() {
+    return StreamBuilder(
+      stream: supabase
+          .from('student_submissions')
+          .stream(primaryKey: ['id'])
+          .eq('assignment_id', widget.assignmentId),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData)
+          return const Center(
+            child: CircularProgressIndicator(color: Colors.cyanAccent),
+          );
+        final data = snapshot.data as List;
+        return ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: data.length,
+          itemBuilder: (context, i) {
+            final sub = data[i];
+            return FutureBuilder(
+              future: supabase
+                  .from('student_classroom')
+                  .select('name, class_roll')
+                  .eq('student_id', sub['student_id'])
+                  .maybeSingle(),
+              builder: (context, stRes) {
+                final String name = (stRes.hasData && stRes.data != null)
+                    ? stRes.data!['name'].toString()
+                    : "Unknown";
+                final String roll = (stRes.hasData && stRes.data != null)
+                    ? stRes.data!['class_roll'].toString()
+                    : "--";
+                final String comment =
+                    (sub['comment'] != null &&
+                        sub['comment'].toString().isNotEmpty)
+                    ? sub['comment']
+                    : "No comment";
+
+                String dateStr = "--";
+                if (sub['created_at'] != null) {
+                  try {
+                    dateStr = DateFormat(
+                      'dd MMM, hh:mm a',
+                    ).format(DateTime.parse(sub['created_at']));
+                  } catch (e) {
+                    dateStr = "--";
+                  }
+                }
+
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(15),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.05),
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.cyanAccent.withOpacity(0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          roll,
+                          style: const TextStyle(
+                            color: Colors.cyanAccent,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 15),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              "Comment: $comment",
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Column(
+                        children: [
+                          Text(
+                            dateStr,
+                            style: const TextStyle(
+                              color: Colors.white38,
+                              fontSize: 10,
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(
+                              Icons.download,
+                              color: Colors.cyanAccent,
+                            ),
+                            onPressed: () async {
+                              if (sub['file_url'] != null)
+                                await launchUrl(Uri.parse(sub['file_url']));
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildPendingList() {
+    return FutureBuilder(
+      future: _getPendingStudents(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting)
+          return const Center(
+            child: CircularProgressIndicator(color: Colors.cyanAccent),
+          );
+        final list = snapshot.data as List? ?? [];
+        return ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: list.length,
+          itemBuilder: (context, i) {
+            final student = list[i];
+            // এখানেও নাল সেফটি নিশ্চিত করা হয়েছে
+            final String name = student['name']?.toString() ?? "Unknown";
+            final String roll = student['class_roll']?.toString() ?? "--";
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.05),
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: Colors.white12,
+                  child: Text(
+                    roll,
+                    style: const TextStyle(color: Colors.cyanAccent),
+                  ),
+                ),
+                title: Text(
+                  name,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                trailing: const Text(
+                  "Pending",
+                  style: TextStyle(color: Colors.orangeAccent, fontSize: 12),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<List> _getPendingStudents() async {
+    final cId = assignmentData?['classroom_id'];
+    if (cId == null) return [];
+    final all = await supabase
+        .from('student_classroom')
+        .select('student_id, name, class_roll')
+        .eq('classroom_id', cId);
+    final sub = await supabase
+        .from('student_submissions')
+        .select('student_id')
+        .eq('assignment_id', widget.assignmentId);
+    List subIds = sub.map((e) => e['student_id']).toList();
+    return all.where((s) => !subIds.contains(s['student_id'])).toList();
   }
 }

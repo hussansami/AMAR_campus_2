@@ -61,13 +61,13 @@ class _StudentSubmitPageState extends State<StudentSubmitPage> {
           .from('submissions')
           .getPublicUrl(fileName);
 
-      // ৩. ডাটাবেসের student_submissions টেবিলে কমেন্টসহ এন্ট্রি দেওয়া
+      // ৩. ডাটাবেসের student_submissions টেবিলে কমেন্টসহ এন্ট্রি দেওয়া
       await _supabase.from('student_submissions').insert({
         'assignment_id': widget.assignment['id'],
         'student_id': userId,
         'file_url': fileUrl,
-        'comment': _commentController.text
-            .trim(), // টিচারের জন্য কমেন্ট এন্ট্রি
+        'comment': _commentController.text.trim(),
+        'created_at': DateTime.now().toIso8601String(), // সময় এন্ট্রি করা হলো
       });
 
       if (mounted) {
@@ -175,7 +175,7 @@ class _StudentSubmitPageState extends State<StudentSubmitPage> {
               ),
               const SizedBox(height: 30),
 
-              // ফাইল আপলোডার এরিয়া (FontWeight ফিক্স করা হয়েছে)
+              // ফাইল আপলোডার এরিয়া
               const Text(
                 "Attach Files",
                 style: TextStyle(
@@ -231,7 +231,7 @@ class _StudentSubmitPageState extends State<StudentSubmitPage> {
               ),
               const SizedBox(height: 30),
 
-              // কমেন্ট বক্স (FontWeight ফিক্স করা হয়েছে)
+              // কমেন্ট বক্স
               const Text(
                 "Add a note for teacher",
                 style: TextStyle(

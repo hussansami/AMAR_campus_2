@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:intl/intl.dart';
 import 'my_classrooms_page.dart';
 import 'profile_page.dart';
 import 'pomodoro_timer.dart';
 import 'todo_list.dart';
+import 'blood_finding_page.dart';
+import 'quick_links_page.dart';
+import 'calculator_page.dart';
+import 'quick_note_page.dart';
 
 class StudentHomepage extends StatefulWidget {
   const StudentHomepage({super.key});
@@ -14,12 +19,9 @@ class StudentHomepage extends StatefulWidget {
 
 class _StudentHomepageState extends State<StudentHomepage> {
   int _selectedIndex = 0;
-
   final List<Widget> _pages = [
     const StudentHomeContent(),
-    const Center(
-      child: Text("Notes Page", style: TextStyle(color: Colors.white)),
-    ),
+    const QuickNotePage(),
     const PomodoroTimerWidget(),
     const TodoListWidget(),
   ];
@@ -28,6 +30,58 @@ class _StudentHomepageState extends State<StudentHomepage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF050B18),
+      // Drawer যুক্ত করা হয়েছে
+      endDrawer: Drawer(
+        backgroundColor: const Color(0xFF161E30),
+        width: MediaQuery.of(context).size.width * 0.7,
+        child: Column(
+          children: [
+            const SizedBox(height: 80),
+            _buildDrawerItem(
+              'blood',
+              'Find Blood',
+              Icons.bloodtype,
+              Colors.redAccent,
+            ),
+            _buildDrawerItem(
+              'links',
+              'Quick Links',
+              Icons.link,
+              Colors.blueAccent,
+            ),
+            _buildDrawerItem(
+              'calc',
+              'Calculator',
+              Icons.calculate,
+              Colors.greenAccent,
+            ),
+            const Divider(color: Colors.white12),
+            _buildDrawerItem('logout', 'Logout', Icons.logout, Colors.grey),
+            const Spacer(),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 30),
+              child: Column(
+                children: [
+                  Text(
+                    "Developed by",
+                    style: TextStyle(color: Colors.white38, fontSize: 12),
+                  ),
+                  SizedBox(height: 5),
+                  Text(
+                    "Samian Hussan • Shahala Neaz • Rasidul Houqe",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.blueAccent,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
       body: _pages[_selectedIndex],
       bottomNavigationBar: BottomNavigationBar(
         backgroundColor: const Color(0xFF050B18),
@@ -45,6 +99,48 @@ class _StudentHomepageState extends State<StudentHomepage> {
       ),
     );
   }
+
+  Widget _buildDrawerItem(
+    String value,
+    String text,
+    IconData icon,
+    Color color,
+  ) {
+    return ListTile(
+      leading: Icon(icon, color: color),
+      title: Text(
+        text,
+        style: const TextStyle(color: Colors.white, fontSize: 16),
+      ),
+      onTap: () async {
+        Navigator.pop(context);
+        final supabase = Supabase.instance.client;
+        if (value == 'blood')
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (c) => BloodFindingPage()),
+          );
+        else if (value == 'links')
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (c) => const QuickLinksPage()),
+          );
+        else if (value == 'calc')
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (c) => CalculatorPage()),
+          );
+        else if (value == 'logout') {
+          await supabase.auth.signOut();
+          Navigator.pushNamedAndRemoveUntil(
+            context,
+            '/login',
+            (route) => false,
+          );
+        }
+      },
+    );
+  }
 }
 
 class StudentHomeContent extends StatefulWidget {
@@ -58,12 +154,16 @@ class _StudentHomeContentState extends State<StudentHomeContent> {
   final _supabase = Supabase.instance.client;
   String _name = "Student";
   String? _avatarUrl;
+  List<int> _enrolledClassroomIds = [];
 
   @override
   void initState() {
     super.initState();
     _loadProfileData();
+    _loadEnrolledClassrooms();
   }
+
+  Future<void> _refreshData() async => await _loadProfileData();
 
   Future<void> _loadProfileData() async {
     final user = _supabase.auth.currentUser;
@@ -81,8 +181,27 @@ class _StudentHomeContentState extends State<StudentHomeContent> {
     }
   }
 
+  Future<void> _loadEnrolledClassrooms() async {
+    final user = _supabase.auth.currentUser;
+    if (user == null) return;
+    final data = await _supabase
+        .from('student_classroom')
+        .select('classroom_id')
+        .eq('student_id', user.id);
+    if (mounted) {
+      setState(
+        () => _enrolledClassroomIds = List<int>.from(
+          data.map((e) => e['classroom_id']),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final userId = _supabase.auth.currentUser?.id;
+    final String today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -91,19 +210,19 @@ class _StudentHomeContentState extends State<StudentHomeContent> {
             Row(
               children: [
                 GestureDetector(
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (c) => const ProfilePage()),
-                  ),
+                  onTap: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (c) => const ProfilePage()),
+                    );
+                    _refreshData();
+                  },
                   child: CircleAvatar(
                     radius: 22,
                     backgroundColor: Colors.white24,
                     backgroundImage:
                         (_avatarUrl != null && _avatarUrl!.isNotEmpty)
                         ? NetworkImage(_avatarUrl!)
-                        : null,
-                    child: (_avatarUrl == null || _avatarUrl!.isEmpty)
-                        ? const Icon(Icons.person, color: Colors.white)
                         : null,
                   ),
                 ),
@@ -117,46 +236,51 @@ class _StudentHomeContentState extends State<StudentHomeContent> {
                   ),
                 ),
                 const Spacer(),
-                const Icon(Icons.more_vert, color: Colors.white),
+                // এখানে PopupMenuButton এর পরিবর্তে IconButton দিয়ে endDrawer ওপেন করা হয়েছে
+                Builder(
+                  builder: (context) => IconButton(
+                    icon: const Icon(
+                      Icons.more_vert,
+                      color: Colors.white,
+                      size: 30,
+                    ),
+                    onPressed: () => Scaffold.of(context).openEndDrawer(),
+                  ),
+                ),
               ],
             ),
-            const SizedBox(height: 30),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: GestureDetector(
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (c) => MyClassroomsPage()),
+            const SizedBox(height: 20),
+            GestureDetector(
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (c) => const MyClassroomsPage()),
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  vertical: 15,
+                  horizontal: 20,
                 ),
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.05),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.white10),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(
-                        Icons.folder_shared,
-                        size: 50,
-                        color: Colors.blueAccent,
+                decoration: BoxDecoration(
+                  color: Colors.blueAccent.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.blueAccent),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.class_, color: Colors.blueAccent),
+                    SizedBox(width: 10),
+                    Text(
+                      "My Classrooms",
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
                       ),
-                      SizedBox(width: 20),
-                      Text(
-                        "My Classrooms",
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
-            const SizedBox(height: 30),
+            const SizedBox(height: 20),
             const Align(
               alignment: Alignment.centerLeft,
               child: Text(
@@ -169,97 +293,158 @@ class _StudentHomeContentState extends State<StudentHomeContent> {
               ),
             ),
             const SizedBox(height: 15),
-
-            // Notification List
-            StreamBuilder<List<Map<String, dynamic>>>(
-              // রিলেশন জয়েন করার জন্য .select() ব্যবহার করা হয়েছে, যা ক্লাসরুমের নাম আনবে
-              stream: _supabase
-                  .from('announcements')
-                  .stream(primaryKey: ['id'])
-                  .order('created_at', ascending: false)
-                  .limit(10),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting)
-                  return const Center(child: CircularProgressIndicator());
-                if (!snapshot.hasData)
-                  return const Text(
-                    "No notifications",
-                    style: TextStyle(color: Colors.white),
-                  );
-
-                final announcements = snapshot.data!;
-                return ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: announcements.length,
-                  itemBuilder: (context, index) {
-                    final item = announcements[index];
-
-                    // এখানে একটি FutureBuilder ব্যবহার করছি কারণ রিলেশনশিপ ডাটা স্ট্রিমের ভেতরে জয়েন করা ঝামেলার
-                    return FutureBuilder<Map<String, dynamic>?>(
-                      future: _supabase
-                          .from('classrooms')
-                          .select('classroom_name')
-                          .eq('id', item['classroom_id'])
-                          .maybeSingle(),
-                      builder: (context, classSnapshot) {
-                        String className =
-                            classSnapshot.data?['classroom_name'] ??
-                            "Loading...";
-                        String dateStr = item['created_at'] != null
-                            ? DateTime.parse(
-                                item['created_at'].toString(),
-                              ).toString().substring(5, 16)
-                            : "";
-
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.05),
-                            borderRadius: BorderRadius.circular(15),
-                            border: Border.all(color: Colors.white10),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
+            Container(
+              height: 250,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.05),
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: Colors.white10),
+              ),
+              child: StreamBuilder<List<Map<String, dynamic>>>(
+                stream: _supabase
+                    .from('announcements')
+                    .stream(primaryKey: ['id'])
+                    .order('created_at', ascending: false),
+                builder: (context, snapshot) {
+                  if (!snapshot.hasData)
+                    return const Center(child: CircularProgressIndicator());
+                  final announcements = snapshot.data!
+                      .where(
+                        (a) =>
+                            _enrolledClassroomIds.contains(a['classroom_id']),
+                      )
+                      .toList();
+                  return ListView.builder(
+                    padding: const EdgeInsets.all(10),
+                    itemCount: announcements.length,
+                    itemBuilder: (context, index) {
+                      final item = announcements[index];
+                      return FutureBuilder(
+                        future: _supabase
+                            .from('classrooms')
+                            .select('classroom_name')
+                            .eq('id', item['classroom_id'])
+                            .maybeSingle(),
+                        builder: (context, classSnap) {
+                          String cName =
+                              classSnap.data?['classroom_name'] ?? "Class";
+                          String time = item['created_at'] != null
+                              ? item['created_at'].toString().substring(11, 16)
+                              : "";
+                          return Dismissible(
+                            key: Key(item['id'].toString()),
+                            direction: DismissDirection.startToEnd,
+                            onDismissed: (_) => _supabase
+                                .from('announcements')
+                                .delete()
+                                .eq('id', item['id']),
+                            background: Container(
+                              alignment: Alignment.centerLeft,
+                              padding: const EdgeInsets.only(left: 20),
+                              color: Colors.redAccent,
+                              child: const Icon(
+                                Icons.delete,
+                                color: Colors.white,
+                              ),
+                            ),
+                            child: Container(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(0.03),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Row(
                                 children: [
-                                  Text(
-                                    className,
-                                    style: const TextStyle(
-                                      color: Colors.blueAccent,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          cName,
+                                          style: const TextStyle(
+                                            color: Colors.blueAccent,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        Text(
+                                          item['content'] ?? "",
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                   Text(
-                                    dateStr,
+                                    time,
                                     style: const TextStyle(
                                       color: Colors.grey,
-                                      fontSize: 11,
+                                      fontSize: 12,
                                     ),
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 8),
-                              Text(
-                                item['content'] ?? "",
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 15,
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    );
-                  },
-                );
-              },
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 20),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                "Today's Schedule",
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              height: 150,
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.05),
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: Colors.white10),
+              ),
+              child: StreamBuilder<List<Map<String, dynamic>>>(
+                stream: _supabase
+                    .from('todos')
+                    .stream(primaryKey: ['id'])
+                    .eq('user_id', userId!),
+                builder: (context, snapshot) {
+                  if (!snapshot.hasData)
+                    return const Center(child: CircularProgressIndicator());
+                  final tasks = snapshot.data!
+                      .where((t) => t['due_date'] == today)
+                      .toList();
+                  return ListView.builder(
+                    padding: const EdgeInsets.all(10),
+                    itemCount: tasks.length,
+                    itemBuilder: (context, index) => ListTile(
+                      title: Text(
+                        tasks[index]['title'],
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                      leading: Icon(
+                        Icons.task_alt,
+                        color: (tasks[index]['is_done'] == true)
+                            ? Colors.green
+                            : Colors.blueAccent,
+                      ),
+                    ),
+                  );
+                },
+              ),
             ),
           ],
         ),

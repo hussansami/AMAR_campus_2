@@ -107,12 +107,10 @@ class _ResourcePageState extends State<ResourcePage> {
                 Navigator.pop(context);
                 final file = result.files.single;
                 final String safeName =
-                    DateTime.now().millisecondsSinceEpoch.toString() +
-                    "_" +
-                    nameController.text.replaceAll(
+                    "${DateTime.now().millisecondsSinceEpoch}_${nameController.text.replaceAll(
                       RegExp(r'[^a-zA-Z0-9._-]'),
                       '_',
-                    );
+                    )}";
                 try {
                   await _supabase.storage
                       .from('lecture-files')

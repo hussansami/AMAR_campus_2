@@ -28,7 +28,7 @@ class MyApp extends StatelessWidget {
         '/': (context) => const SplashScreen(),
         '/login': (context) => const LoginScreen(),
         '/signup': (context) => const SignUpScreen(),
-        '/home': (context) => const StudentHomepage(),
+        '/home': (context) => StudentHomepage(),
       },
     );
   }
