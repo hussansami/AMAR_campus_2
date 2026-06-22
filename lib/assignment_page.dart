@@ -132,6 +132,8 @@ class _AssignmentPageState extends State<AssignmentPage> {
   }
 
   Widget _buildSubmittedList() {
+    final cId = assignmentData?['classroom_id'];
+
     return StreamBuilder(
       stream: supabase
           .from('student_submissions')
@@ -149,10 +151,12 @@ class _AssignmentPageState extends State<AssignmentPage> {
           itemBuilder: (context, i) {
             final sub = data[i];
             return FutureBuilder(
+              // ✅ classroom_id দিয়েও filter করছি যাতে সঠিক student এর name/roll আসে
               future: supabase
                   .from('student_classroom')
                   .select('name, class_roll')
                   .eq('student_id', sub['student_id'])
+                  .eq('classroom_id', cId)
                   .maybeSingle(),
               builder: (context, stRes) {
                 final String name = (stRes.hasData && stRes.data != null)
@@ -269,7 +273,6 @@ class _AssignmentPageState extends State<AssignmentPage> {
           itemCount: list.length,
           itemBuilder: (context, i) {
             final student = list[i];
-            // এখানেও নাল সেফটি নিশ্চিত করা হয়েছে
             final String name = student['name']?.toString() ?? "Unknown";
             final String roll = student['class_roll']?.toString() ?? "--";
 

@@ -28,7 +28,6 @@ class _StudentAnnouncementPageState extends State<StudentAnnouncementPage> {
         centerTitle: true,
         backgroundColor: Colors.transparent,
         elevation: 0,
-        // আপনার চাহিদা অনুযায়ী হেডার ডিজাইন
         title: Column(
           children: [
             Text(
@@ -75,14 +74,24 @@ class _StudentAnnouncementPageState extends State<StudentAnnouncementPage> {
 
           return ListView.builder(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            shrinkWrap: true, // এটি যুক্ত করা হয়েছে
             itemCount: data.length,
             itemBuilder: (context, i) {
               final item = data[i];
+              final content = item['content'] ?? "";
+
+              // কন্টেন্ট খালি থাকলে সেটি রেন্ডার হবে না
+              if (content.isEmpty) return const SizedBox.shrink();
+
+              final createdAt = item['created_at'] != null
+                  ? DateTime.parse(item['created_at'])
+                  : DateTime.now();
+
               return Container(
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1E1E26), // আধুনিক ডার্ক কার্ড কালার
+                  color: const Color(0xFF1E1E26),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: Colors.white.withOpacity(0.05)),
                 ),
@@ -90,7 +99,7 @@ class _StudentAnnouncementPageState extends State<StudentAnnouncementPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item['content'],
+                      content,
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 14,
@@ -101,9 +110,7 @@ class _StudentAnnouncementPageState extends State<StudentAnnouncementPage> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: Text(
-                        DateFormat(
-                          'h:mm a, MMM d',
-                        ).format(DateTime.parse(item['created_at'])),
+                        DateFormat('h:mm a, MMM d').format(createdAt),
                         style: TextStyle(
                           color: Colors.white.withOpacity(0.4),
                           fontSize: 10,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'dart:io'; // এটি ফাইল হ্যান্ডলিংয়ের জন্য প্রয়োজন
 
 class StudentSubmitPage extends StatefulWidget {
   final Map<String, dynamic> assignment;
@@ -33,10 +34,7 @@ class _StudentSubmitPageState extends State<StudentSubmitPage> {
     if (_pickedFile == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            "Please attach an assignment file first!",
-            style: TextStyle(color: Colors.white),
-          ),
+          content: Text("Please attach an assignment file first!"),
           backgroundColor: Colors.redAccent,
         ),
       );
@@ -47,36 +45,39 @@ class _StudentSubmitPageState extends State<StudentSubmitPage> {
 
     try {
       final userId = _supabase.auth.currentUser!.id;
-      final fileBytes = _pickedFile!.bytes;
       final fileName =
           "${DateTime.now().millisecondsSinceEpoch}_${_pickedFile!.name}";
 
-      // ১. Supabase Storage বালতিতে ফাইল আপলোড করা
-      await _supabase.storage
-          .from('submissions')
-          .uploadBinary(fileName, fileBytes!);
+      // ১. ফাইল আপলোড করার সেফ লজিক (bytes অথবা path ব্যবহার করে)
+      if (_pickedFile!.bytes != null) {
+        await _supabase.storage
+            .from('submissions')
+            .uploadBinary(fileName, _pickedFile!.bytes!);
+      } else if (_pickedFile!.path != null) {
+        final file = File(_pickedFile!.path!);
+        await _supabase.storage.from('submissions').upload(fileName, file);
+      } else {
+        throw Exception("Invalid file data");
+      }
 
       // ২. ফাইলের পাবলিক URL তৈরি করা
       final String fileUrl = _supabase.storage
           .from('submissions')
           .getPublicUrl(fileName);
 
-      // ৩. ডাটাবেসের student_submissions টেবিলে কমেন্টসহ এন্ট্রি দেওয়া
+      // ৩. ডাটাবেসে সাবমিশন এন্ট্রি দেওয়া
       await _supabase.from('student_submissions').insert({
         'assignment_id': widget.assignment['id'],
         'student_id': userId,
         'file_url': fileUrl,
         'comment': _commentController.text.trim(),
-        'created_at': DateTime.now().toIso8601String(), // সময় এন্ট্রি করা হলো
+        'created_at': DateTime.now().toIso8601String(),
       });
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
-              "Assignment submitted successfully!",
-              style: TextStyle(color: Colors.white),
-            ),
+            content: Text("Assignment submitted successfully!"),
             backgroundColor: Colors.green,
           ),
         );
@@ -106,7 +107,6 @@ class _StudentSubmitPageState extends State<StudentSubmitPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ব্যাক বাটন হেডার
               Row(
                 children: [
                   IconButton(
@@ -128,8 +128,6 @@ class _StudentSubmitPageState extends State<StudentSubmitPage> {
                 ],
               ),
               const SizedBox(height: 30),
-
-              // টাইটেল
               Text(
                 widget.assignment['title'] ?? 'Untitled Task',
                 style: const TextStyle(
@@ -139,8 +137,6 @@ class _StudentSubmitPageState extends State<StudentSubmitPage> {
                 ),
               ),
               const SizedBox(height: 15),
-
-              // ডেসক্রিপশন বক্স
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
@@ -174,8 +170,6 @@ class _StudentSubmitPageState extends State<StudentSubmitPage> {
                 ),
               ),
               const SizedBox(height: 30),
-
-              // ফাইল আপলোডার এরিয়া
               const Text(
                 "Attach Files",
                 style: TextStyle(
@@ -187,7 +181,6 @@ class _StudentSubmitPageState extends State<StudentSubmitPage> {
               const SizedBox(height: 12),
               InkWell(
                 onTap: _isUploading ? null : _pickFile,
-                borderRadius: BorderRadius.circular(16),
                 child: Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(
@@ -199,7 +192,6 @@ class _StudentSubmitPageState extends State<StudentSubmitPage> {
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: Colors.purpleAccent.withOpacity(0.25),
-                      style: BorderStyle.solid,
                     ),
                   ),
                   child: Column(
@@ -222,7 +214,6 @@ class _StudentSubmitPageState extends State<StudentSubmitPage> {
                               ? Colors.white
                               : Colors.white38,
                           fontSize: 14,
-                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ],
@@ -230,8 +221,6 @@ class _StudentSubmitPageState extends State<StudentSubmitPage> {
                 ),
               ),
               const SizedBox(height: 30),
-
-              // কমেন্ট বক্স
               const Text(
                 "Add a note for teacher",
                 style: TextStyle(
@@ -246,7 +235,7 @@ class _StudentSubmitPageState extends State<StudentSubmitPage> {
                 maxLines: 2,
                 style: const TextStyle(color: Colors.white),
                 decoration: InputDecoration(
-                  hintText: "Write a comment or status here...",
+                  hintText: "Write a comment...",
                   hintStyle: const TextStyle(
                     color: Colors.white24,
                     fontSize: 14,
@@ -266,8 +255,6 @@ class _StudentSubmitPageState extends State<StudentSubmitPage> {
                 ),
               ),
               const SizedBox(height: 40),
-
-              // সাবমিট বাটন
               _isUploading
                   ? const Center(
                       child: CircularProgressIndicator(
@@ -281,8 +268,6 @@ class _StudentSubmitPageState extends State<StudentSubmitPage> {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        elevation: 5,
-                        shadowColor: Colors.purpleAccent.withOpacity(0.3),
                       ),
                       onPressed: _submitTask,
                       child: const Text(
@@ -291,7 +276,6 @@ class _StudentSubmitPageState extends State<StudentSubmitPage> {
                           color: Colors.white,
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5,
                         ),
                       ),
                     ),

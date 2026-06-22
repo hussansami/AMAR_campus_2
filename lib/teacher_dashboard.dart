@@ -8,7 +8,7 @@ import 'blood_finding_page.dart';
 import 'quick_links_page.dart';
 import 'calculator_page.dart';
 import 'semester_detail_page.dart';
-import 'onboarding_screen.dart'; // assuming your main.dart handles onboarding/login
+import 'onboarding_screen.dart';
 
 class TeacherDashboard extends StatefulWidget {
   final String userName;
@@ -39,19 +39,19 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     if (mounted) setState(() => _semesters = data);
   }
 
+  // reload func
   void _reloadAvatar() => setState(() => _avatarKey = UniqueKey());
 
-  @override
+  @override //top side
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF050B18),
-      endDrawer: _buildCustomDrawer(context), // define a new right drawer
+      endDrawer: _buildCustomDrawer(context),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           child: Column(
             children: [
-              // HEADER
               Row(
                 children: [
                   FutureBuilder<Map<String, dynamic>>(
@@ -74,7 +74,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                           _reloadAvatar();
                         },
                         child: CircleAvatar(
-                          radius: 26,
+                          radius: 29,
                           backgroundColor: Colors.white10,
                           backgroundImage: (url != null && url.isNotEmpty)
                               ? NetworkImage(url)
@@ -103,9 +103,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                           Icons.more_vert,
                           color: Colors.white70,
                         ),
-                        onPressed: () => Scaffold.of(
-                          context,
-                        ).openEndDrawer(), // open right drawer
+                        onPressed: () => Scaffold.of(context).openEndDrawer(),
                       );
                     },
                   ),
@@ -113,7 +111,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
               ),
               const SizedBox(height: 10),
 
-              // SEMESTER LIST
+              // uporer box
               Expanded(
                 flex: 2,
                 child: ListView.builder(
@@ -122,7 +120,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                 ),
               ),
 
-              // ADD BUTTON
+              // Add sem
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: ElevatedButton(
@@ -140,7 +138,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                 ),
               ),
 
-              // TODAY'S SCHEDULE
+              // nicher box
               const Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
@@ -192,6 +190,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     );
   }
 
+  // sem fol
   Widget _buildFolder(dynamic item) {
     return Material(
       color: Colors.transparent,
@@ -208,9 +207,23 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
             item['semester_name'],
             style: const TextStyle(color: Colors.white),
           ),
-          trailing: IconButton(
-            icon: const Icon(Icons.delete, color: Colors.redAccent, size: 20),
-            onPressed: () => _deleteSemester(item['id']),
+          trailing: PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert, color: Colors.white70),
+            color: const Color(0xFF131520),
+            onSelected: (value) {
+              if (value == 'delete') {
+                _confirmDelete(item['id']);
+              }
+            },
+            itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+              const PopupMenuItem<String>(
+                value: 'delete',
+                child: Text(
+                  'Delete',
+                  style: TextStyle(color: Colors.redAccent),
+                ),
+              ),
+            ],
           ),
           onTap: () => Navigator.push(
             context,
@@ -226,6 +239,31 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     );
   }
 
+  Future<void> _confirmDelete(int id) async {
+    bool? confirm = await showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Delete Semester"),
+        content: const Text("Are you sure you want to delete this semester?"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text("Cancel"),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text("Delete", style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      await _deleteSemester(id);
+    }
+  }
+
   Widget _buildTodaySchedule() {
     return StreamBuilder<List<Map<String, dynamic>>>(
       stream: _supabase
@@ -236,9 +274,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
         if (!snapshot.hasData)
           return const Center(child: CircularProgressIndicator());
 
-        // আজকের ডেট ফরম্যাট করা
         final String todayDate = DateTime.now().toString().split(' ')[0];
-
         final todayTasks = snapshot.data!
             .where((t) => t['due_date']?.toString().split(' ')[0] == todayDate)
             .toList();
@@ -263,6 +299,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     );
   }
 
+  //rifght_side
   Widget _buildCustomDrawer(BuildContext context) {
     return BackdropFilter(
       filter: ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
@@ -353,7 +390,6 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                       onTap: () async {
                         Navigator.pop(context);
                         await _supabase.auth.signOut();
-                        // navigate back to onboarding/login
                         Navigator.of(context).pushAndRemoveUntil(
                           MaterialPageRoute(
                             builder: (context) => const OnboardingScreen(),
@@ -361,26 +397,6 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                           (route) => false,
                         );
                       },
-                    ),
-                  ],
-                ),
-              ),
-              const Padding(
-                padding: EdgeInsets.only(bottom: 20.0),
-                child: Column(
-                  children: [
-                    Text(
-                      "Developed by",
-                      style: TextStyle(color: Colors.white24, fontSize: 12),
-                    ),
-                    SizedBox(height: 5),
-                    Text(
-                      "Samian Hussan • Shahala Neaz • Rasidul Houqe",
-                      style: TextStyle(
-                        color: Colors.blueAccent,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                      ),
                     ),
                   ],
                 ),

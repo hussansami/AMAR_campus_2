@@ -13,25 +13,47 @@ class _TodoListWidgetState extends State<TodoListWidget> {
   final _supabase = Supabase.instance.client;
   final TextEditingController _taskController = TextEditingController();
   DateTime? _selectedDate;
+
   bool _isUpdating = false;
+  bool _isSaving = false;
+
+  // ✅ CACHE (MAIN FIX)
+  List<Map<String, dynamic>> _tasks = [];
 
   Future<void> _saveTask() async {
     final user = _supabase.auth.currentUser;
-    if (user == null || _taskController.text.isEmpty || _selectedDate == null) {
+
+    if (_isSaving) return;
+
+    if (user == null ||
+        _taskController.text.trim().isEmpty ||
+        _selectedDate == null) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text("Title and Date required!")));
       return;
     }
 
-    await _supabase.from('todos').insert({
-      'user_id': user.id,
-      'title': _taskController.text.trim(),
-      'due_date': DateFormat('yyyy-MM-dd').format(_selectedDate!),
-      'is_done': false,
-    });
-    _taskController.clear();
-    setState(() => _selectedDate = null);
+    setState(() => _isSaving = true);
+
+    final taskTitle = _taskController.text.trim();
+    final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate!);
+
+    try {
+      await _supabase.from('todos').insert({
+        'user_id': user.id,
+        'title': taskTitle,
+        'due_date': dateStr,
+        'is_done': false,
+      });
+
+      _taskController.clear();
+      setState(() => _selectedDate = null);
+    } catch (e) {
+      debugPrint("Error saving task: $e");
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 
   @override
@@ -42,7 +64,7 @@ class _TodoListWidgetState extends State<TodoListWidget> {
       backgroundColor: const Color(0xFF050B18),
       body: Column(
         children: [
-          // Input Section
+          // INPUT SECTION
           Container(
             margin: const EdgeInsets.all(20),
             padding: const EdgeInsets.all(15),
@@ -62,19 +84,31 @@ class _TodoListWidgetState extends State<TodoListWidget> {
                         decoration: const InputDecoration(
                           hintText: "Add Note...",
                           border: InputBorder.none,
+                          hintStyle: TextStyle(color: Colors.white38),
                         ),
                       ),
                     ),
+
                     IconButton(
-                      icon: const Icon(
-                        Icons.add_circle,
-                        color: Colors.blueAccent,
-                        size: 30,
-                      ),
-                      onPressed: _saveTask,
+                      icon: _isSaving
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.blueAccent,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.add_circle,
+                              color: Colors.blueAccent,
+                              size: 30,
+                            ),
+                      onPressed: _isSaving ? null : _saveTask,
                     ),
                   ],
                 ),
+
                 GestureDetector(
                   onTap: () async {
                     DateTime? picked = await showDatePicker(
@@ -83,7 +117,10 @@ class _TodoListWidgetState extends State<TodoListWidget> {
                       firstDate: DateTime.now(),
                       lastDate: DateTime(2100),
                     );
-                    if (picked != null) setState(() => _selectedDate = picked);
+
+                    if (picked != null) {
+                      setState(() => _selectedDate = picked);
+                    }
                   },
                   child: Row(
                     children: [
@@ -110,114 +147,141 @@ class _TodoListWidgetState extends State<TodoListWidget> {
             ),
           ),
 
-          // List Section
-          Expanded(
-            child: StreamBuilder<List<Map<String, dynamic>>>(
-              stream: _supabase
-                  .from('todos')
-                  .stream(primaryKey: ['id'])
-                  .eq('user_id', userId!)
-                  .order('created_at', ascending: false),
-              builder: (context, snapshot) {
-                if (!snapshot.hasData)
-                  return const Center(child: CircularProgressIndicator());
-                final tasks = snapshot.data!;
+          const Divider(color: Colors.white12),
 
-                return ListView.builder(
-                  key: const PageStorageKey('todoList'),
-                  itemCount: tasks.length,
-                  itemBuilder: (context, index) {
-                    final task = tasks[index];
-                    return Dismissible(
-                      key: ValueKey(task['id']),
-                      background: Container(
-                        color: Colors.red,
-                        alignment: Alignment.centerRight,
-                        padding: const EdgeInsets.only(right: 20),
-                        child: const Icon(
-                          Icons.delete,
-                          color: Colors.white,
-                          size: 40,
-                        ),
-                      ),
-                      confirmDismiss: (direction) async {
-                        return await showDialog(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: const Text("Delete Task"),
-                            content: const Text("Confirm delete?"),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx, false),
-                                child: const Text("No"),
+          // LIST SECTION (FIXED STREAM + CACHE)
+          Expanded(
+            child: userId == null
+                ? const Center(
+                    child: Text(
+                      "Please Login",
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  )
+                : StreamBuilder<List<Map<String, dynamic>>>(
+                    stream: _supabase
+                        .from('todos')
+                        .stream(primaryKey: ['id'])
+                        .eq('user_id', userId)
+                        .order('created_at', ascending: false),
+                    builder: (context, snapshot) {
+                      if (!snapshot.hasData) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+
+                      // ✅ STEP 1: remove duplicates safely
+                      final Map<dynamic, Map<String, dynamic>> map = {};
+
+                      for (final item in snapshot.data!) {
+                        map[item['id']] = item;
+                      }
+
+                      // ✅ STEP 2: update cache
+                      _tasks = map.values.toList();
+
+                      return ListView.builder(
+                        padding: const EdgeInsets.only(bottom: 20),
+                        itemCount: _tasks.length,
+                        itemBuilder: (context, index) {
+                          final task = _tasks[index];
+
+                          return Dismissible(
+                            key: ValueKey(task['id']),
+                            background: Container(
+                              color: Colors.red,
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.only(right: 20),
+                              child: const Icon(
+                                Icons.delete,
+                                color: Colors.white,
+                                size: 30,
                               ),
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx, true),
-                                child: const Text(
-                                  "Yes",
-                                  style: TextStyle(color: Colors.red),
+                            ),
+                            confirmDismiss: (direction) async {
+                              final confirmed = await showDialog(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  title: const Text("Delete Task"),
+                                  content: const Text("Confirm delete?"),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(ctx, false),
+                                      child: const Text("No"),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(ctx, true),
+                                      child: const Text(
+                                        "Yes",
+                                        style: TextStyle(color: Colors.red),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+
+                              if (confirmed == true) {
+                                await _supabase
+                                    .from('todos')
+                                    .delete()
+                                    .eq('id', task['id']);
+                                return true;
+                              }
+                              return false;
+                            },
+                            child: Container(
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 15,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                  color: (task['is_done'] == true)
+                                      ? Colors.green
+                                      : Colors.redAccent,
+                                  width: 2,
+                                ),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: ListTile(
+                                title: Text(
+                                  task['title'] ?? "",
+                                  style: const TextStyle(color: Colors.white),
+                                ),
+                                subtitle: Text(
+                                  "Due: ${task['due_date'] ?? ""}",
+                                  style: const TextStyle(color: Colors.grey),
+                                ),
+                                trailing: Checkbox(
+                                  value: task['is_done'] ?? false,
+                                  activeColor: Colors.green,
+                                  onChanged: _isUpdating
+                                      ? null
+                                      : (v) async {
+                                          setState(() => _isUpdating = true);
+                                          try {
+                                            await _supabase
+                                                .from('todos')
+                                                .update({'is_done': v})
+                                                .eq('id', task['id']);
+                                          } catch (e) {
+                                            debugPrint("Error: $e");
+                                          } finally {
+                                            if (mounted) {
+                                              setState(
+                                                () => _isUpdating = false,
+                                              );
+                                            }
+                                          }
+                                        },
                                 ),
                               ),
-                            ],
-                          ),
-                        );
-                      },
-                      onDismissed: (direction) async {
-                        await _supabase
-                            .from('todos')
-                            .delete()
-                            .eq('id', task['id']);
-                      },
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: 15,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: (task['is_done'] == true)
-                                ? Colors.green
-                                : Colors.redAccent,
-                            width: 2,
-                          ),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: ListTile(
-                          title: Text(
-                            task['title'],
-                            style: const TextStyle(color: Colors.white),
-                          ),
-                          subtitle: Text(
-                            "Due: ${task['due_date']}",
-                            style: const TextStyle(color: Colors.grey),
-                          ),
-                          trailing: Checkbox(
-                            value: task['is_done'] ?? false,
-                            activeColor: Colors.green,
-                            onChanged: _isUpdating
-                                ? null
-                                : (v) async {
-                                    setState(() => _isUpdating = true);
-                                    try {
-                                      await _supabase
-                                          .from('todos')
-                                          .update({'is_done': v})
-                                          .eq('id', task['id']);
-                                    } catch (e) {
-                                      debugPrint("Error: $e");
-                                    } finally {
-                                      if (mounted)
-                                        setState(() => _isUpdating = false);
-                                    }
-                                  },
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
           ),
         ],
       ),

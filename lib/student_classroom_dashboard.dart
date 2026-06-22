@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
@@ -54,33 +55,36 @@ class _StudentClassroomDashboardState extends State<StudentClassroomDashboard> {
 
     if (user != null) {
       try {
+        // .single() এর বদলে .maybeSingle() ব্যবহার করা হয়েছে যাতে ক্র্যাশ না করে
         final studentClassData = await Supabase.instance.client
             .from('student_classroom')
             .select('id')
             .eq('student_id', user.id)
             .eq('classroom_id', widget.classroomId)
-            .single();
+            .maybeSingle();
 
-        final int myStudentId = studentClassData['id'];
+        if (studentClassData != null) {
+          final int myStudentId = studentClassData['id'];
 
-        final data = await Supabase.instance.client
-            .from('attendance')
-            .select('date, status')
-            .eq('classroom_id', widget.classroomId)
-            .eq('student_id', myStudentId)
-            .order('date', ascending: false);
+          final data = await Supabase.instance.client
+              .from('attendance')
+              .select('date, status')
+              .eq('classroom_id', widget.classroomId)
+              .eq('student_id', myStudentId)
+              .order('date', ascending: false);
 
-        if (mounted) {
-          int presentCount = 0;
-          for (var item in data) {
-            if (item['status'] == 'Present') presentCount++;
+          if (mounted) {
+            int presentCount = 0;
+            for (var item in data) {
+              if (item['status'] == 'Present') presentCount++;
+            }
+            setState(() {
+              _attendanceHistory = List<Map<String, dynamic>>.from(data);
+              _attendancePercentage = data.isNotEmpty
+                  ? (presentCount / data.length) * 100
+                  : 0.0;
+            });
           }
-          setState(() {
-            _attendanceHistory = List<Map<String, dynamic>>.from(data);
-            _attendancePercentage = data.isNotEmpty
-                ? (presentCount / data.length) * 100
-                : 0.0;
-          });
         }
       } catch (e) {
         debugPrint("Error fetching attendance: $e");
@@ -212,11 +216,11 @@ class _StudentClassroomDashboardState extends State<StudentClassroomDashboard> {
                             const Divider(color: Colors.white10),
                         itemBuilder: (ctx, i) => ListTile(
                           title: Text(
-                            _attendanceHistory[i]['date'] ?? "",
+                            (_attendanceHistory[i]['date'] ?? "").toString(),
                             style: const TextStyle(color: Colors.white),
                           ),
                           trailing: Text(
-                            _attendanceHistory[i]['status'] ?? "",
+                            (_attendanceHistory[i]['status'] ?? "").toString(),
                             style: TextStyle(
                               color:
                                   _attendanceHistory[i]['status'] == 'Present'
@@ -250,7 +254,7 @@ class _StudentClassroomDashboardState extends State<StudentClassroomDashboard> {
               itemCount: _results.length,
               itemBuilder: (ctx, i) => ListTile(
                 title: Text(
-                  _results[i]['exam']['exam_name'] ?? 'Unknown',
+                  (_results[i]['exam']?['exam_name'] ?? 'Unknown').toString(),
                   style: const TextStyle(color: Colors.white),
                 ),
                 trailing: Text(
@@ -317,9 +321,11 @@ class _StudentClassroomDashboardState extends State<StudentClassroomDashboard> {
         String noticeText = "No announcements yet.";
         String dateText = "";
         if (snapshot.hasData && snapshot.data!.isNotEmpty) {
-          noticeText = snapshot.data![0]['content'];
-          DateTime date = DateTime.parse(snapshot.data![0]['created_at']);
-          dateText = DateFormat('MMM d, h:mm a').format(date);
+          noticeText = (snapshot.data![0]['content'] ?? "").toString();
+          if (snapshot.data![0]['created_at'] != null) {
+            DateTime date = DateTime.parse(snapshot.data![0]['created_at']);
+            dateText = DateFormat('MMM d, h:mm a').format(date);
+          }
         }
         return GestureDetector(
           onTap: () => Navigator.push(

@@ -40,13 +40,41 @@ class _MyClassroomsPageState extends State<MyClassroomsPage> {
           .from('classrooms')
           .select('id')
           .eq('unique_code', code)
-          .single();
+          .maybeSingle();
+
+      if (classroom == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Invalid Classroom Code!")),
+        );
+        return;
+      }
+
+      int classroomId = classroom['id'];
+      String userId = _supabase.auth.currentUser!.id;
+
+      final existing = await _supabase
+          .from('student_classroom')
+          .select('id')
+          .eq('student_id', userId)
+          .eq('classroom_id', classroomId)
+          .maybeSingle();
+
+      if (existing != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("You are already joined in this classroom!"),
+          ),
+        );
+        return;
+      }
+
       await _supabase.from('student_classroom').insert({
-        'student_id': _supabase.auth.currentUser!.id,
-        'classroom_id': classroom['id'],
+        'student_id': userId,
+        'classroom_id': classroomId,
         'class_roll': roll,
         'name': name,
       });
+
       _fetchMyClasses();
       ScaffoldMessenger.of(
         context,
@@ -78,18 +106,19 @@ class _MyClassroomsPageState extends State<MyClassroomsPage> {
     );
 
     if (confirm == true) {
-      for (int id in _selectedIds) {
+      final userId = _supabase.auth.currentUser!.id;
+      for (int classroomId in _selectedIds) {
         await _supabase
             .from('student_classroom')
             .delete()
-            .eq('student_id', _supabase.auth.currentUser!.id)
-            .eq('classroom_id', id);
+            .eq('student_id', userId)
+            .eq('classroom_id', classroomId);
       }
       setState(() {
         _isSelectionMode = false;
         _selectedIds.clear();
       });
-      _fetchMyClasses();
+      await _fetchMyClasses();
     }
   }
 
@@ -109,12 +138,12 @@ class _MyClassroomsPageState extends State<MyClassroomsPage> {
               decoration: const InputDecoration(labelText: "Unique Code"),
             ),
             TextField(
-              controller: rollCtrl,
-              decoration: const InputDecoration(labelText: "Roll Number"),
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: "Full Name *"),
             ),
             TextField(
-              controller: nameCtrl,
-              decoration: const InputDecoration(labelText: "Full Name"),
+              controller: rollCtrl,
+              decoration: const InputDecoration(labelText: "Roll Number *"),
             ),
           ],
         ),
@@ -125,6 +154,15 @@ class _MyClassroomsPageState extends State<MyClassroomsPage> {
           ),
           ElevatedButton(
             onPressed: () {
+              if (nameCtrl.text.trim().isEmpty ||
+                  rollCtrl.text.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text("Name and Roll Number are required!"),
+                  ),
+                );
+                return;
+              }
               _joinClassroom(codeCtrl.text, rollCtrl.text, nameCtrl.text);
               Navigator.pop(context);
             },
@@ -171,10 +209,11 @@ class _MyClassroomsPageState extends State<MyClassroomsPage> {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               itemCount: _myClasses.length,
               itemBuilder: (context, i) {
-                final c = _myClasses[i]['classrooms'];
+                // classroom_id সরাসরি top-level থেকে নাও
+                final classroomId = _myClasses[i]['classroom_id'] as int;
+                final c = _myClasses[i]['classrooms'] ?? {};
                 return Container(
                   margin: const EdgeInsets.only(bottom: 15),
-                  // Glassmorphism Effect
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(20),
                     child: BackdropFilter(
@@ -190,16 +229,16 @@ class _MyClassroomsPageState extends State<MyClassroomsPage> {
                         child: ListTile(
                           leading: _isSelectionMode
                               ? Checkbox(
-                                  value: _selectedIds.contains(c['id']),
+                                  value: _selectedIds.contains(classroomId),
                                   onChanged: (_) => setState(
-                                    () => _selectedIds.contains(c['id'])
-                                        ? _selectedIds.remove(c['id'])
-                                        : _selectedIds.add(c['id']),
+                                    () => _selectedIds.contains(classroomId)
+                                        ? _selectedIds.remove(classroomId)
+                                        : _selectedIds.add(classroomId),
                                   ),
                                 )
                               : null,
                           title: Text(
-                            c['classroom_name'],
+                            (c['classroom_name'] ?? "Unknown Class").toString(),
                             style: const TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.bold,
@@ -209,8 +248,10 @@ class _MyClassroomsPageState extends State<MyClassroomsPage> {
                             context,
                             MaterialPageRoute(
                               builder: (context) => StudentClassroomDashboard(
-                                classroomId: c['id'],
-                                classroomName: c['classroom_name'],
+                                classroomId: classroomId,
+                                classroomName:
+                                    (c['classroom_name'] ?? "Unknown")
+                                        .toString(),
                               ),
                             ),
                           ),

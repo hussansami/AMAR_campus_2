@@ -11,50 +11,71 @@ class QuickNotePage extends StatefulWidget {
 
 class _QuickNotePageState extends State<QuickNotePage> {
   final _supabase = Supabase.instance.client;
+
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _contentController = TextEditingController();
 
-  // Save Function
+  bool _isSaving = false;
+
+  // ✅ local cache for instant UI update (fix delete lag)
+  List<Map<String, dynamic>> _localNotes = [];
+
+  // SAVE
   Future<void> _saveNote() async {
-    if (_contentController.text.isEmpty) return;
+    final user = _supabase.auth.currentUser;
+
+    if (_isSaving) return;
+
+    if (user == null || _contentController.text.trim().isEmpty) return;
+
+    setState(() => _isSaving = true);
+
     try {
       await _supabase.from('quick_note').insert({
-        'user_id': _supabase.auth.currentUser!.id,
-        'notes_title': _titleController.text.isEmpty
+        'user_id': user.id,
+        'notes_title': _titleController.text.trim().isEmpty
             ? 'Untitled'
-            : _titleController.text,
-        'notes': _contentController.text,
-        // created_at এখান থেকে সরিয়ে নেওয়া হয়েছে।
-        // Supabase টেবিল এডিটরে গিয়ে created_at কলামের Default Value হিসেবে now() সেট করে নিন।
+            : _titleController.text.trim(),
+        'notes': _contentController.text.trim(),
       });
+
       _titleController.clear();
       _contentController.clear();
       FocusScope.of(context).unfocus();
     } catch (e) {
       debugPrint("Error saving: $e");
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 
-  // Delete Function
+  // DELETE (instant UI remove + DB delete)
   Future<void> _deleteNote(int id) async {
+    setState(() {
+      _localNotes.removeWhere((e) => e['id'] == id);
+    });
+
     try {
       await _supabase.from('quick_note').delete().eq('id', id);
     } catch (e) {
-      debugPrint("Error deleting: $e");
+      debugPrint("Delete error: $e");
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final userId = _supabase.auth.currentUser?.id;
+
     return Scaffold(
       backgroundColor: const Color(0xFF050B18),
       appBar: AppBar(
         title: const Text("Quick Notes", style: TextStyle(color: Colors.white)),
         backgroundColor: Colors.transparent,
+        iconTheme: const IconThemeData(color: Colors.white),
       ),
       body: Column(
         children: [
-          // Glass Effect Input Section
+          // INPUT UI SAME
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: ClipRRect(
@@ -87,12 +108,12 @@ class _QuickNotePageState extends State<QuickNotePage> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: _saveNote,
-                          child: const Text("Save Note"),
-                        ),
+
+                      ElevatedButton(
+                        onPressed: _isSaving ? null : _saveNote,
+                        child: _isSaving
+                            ? const CircularProgressIndicator()
+                            : const Text("Save Note"),
                       ),
                     ],
                   ),
@@ -100,55 +121,78 @@ class _QuickNotePageState extends State<QuickNotePage> {
               ),
             ),
           ),
+
           const Divider(color: Colors.white12),
-          // Notes List Section
+
+          // LIST SECTION
           Expanded(
-            child: StreamBuilder<List<Map<String, dynamic>>>(
-              stream: _supabase
-                  .from('quick_note')
-                  .stream(primaryKey: ['id'])
-                  .order('created_at', ascending: false),
-              builder: (context, snapshot) {
-                if (!snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                final notes = snapshot.data!;
-                return ListView.builder(
-                  itemCount: notes.length,
-                  itemBuilder: (context, index) {
-                    final note = notes[index];
-                    return Card(
-                      color: Colors.white.withOpacity(0.05),
-                      margin: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      child: ListTile(
-                        title: Text(
-                          note['notes_title'] ?? 'Untitled',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        subtitle: Text(
-                          note['notes'] ?? '',
-                          style: const TextStyle(color: Colors.white60),
-                          maxLines: 2,
-                        ),
-                        trailing: IconButton(
-                          icon: const Icon(
-                            Icons.delete,
-                            color: Colors.redAccent,
-                          ),
-                          onPressed: () => _deleteNote(note['id']),
-                        ),
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
+            child: userId == null
+                ? const Center(
+                    child: Text(
+                      "Please Login",
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  )
+                : StreamBuilder<List<Map<String, dynamic>>>(
+                    stream: _supabase
+                        .from('quick_note')
+                        .stream(primaryKey: ['id'])
+                        .eq('user_id', userId)
+                        .order('created_at', ascending: false),
+                    builder: (context, snapshot) {
+                      if (!snapshot.hasData) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+
+                      // ✅ FIX 1: merge stream + local delete state
+                      final raw = snapshot.data!;
+
+                      // deduplicate by id (IMPORTANT FIX)
+                      final Map<dynamic, Map<String, dynamic>> map = {};
+
+                      for (final item in raw) {
+                        map[item['id']] = item;
+                      }
+
+                      _localNotes = map.values.toList();
+
+                      return ListView.builder(
+                        itemCount: _localNotes.length,
+                        itemBuilder: (context, index) {
+                          final note = _localNotes[index];
+
+                          return Card(
+                            color: Colors.white.withOpacity(0.05),
+                            margin: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            child: ListTile(
+                              title: Text(
+                                note['notes_title'] ?? 'Untitled',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              subtitle: Text(
+                                note['notes'] ?? '',
+                                style: const TextStyle(color: Colors.white60),
+                                maxLines: 2,
+                              ),
+                              trailing: IconButton(
+                                icon: const Icon(
+                                  Icons.delete,
+                                  color: Colors.redAccent,
+                                ),
+                                onPressed: () => _deleteNote(note['id']),
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
           ),
         ],
       ),

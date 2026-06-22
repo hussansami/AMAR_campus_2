@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:ui';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
+import 'package:shared_preferences/shared_preferences.dart'; // এটি ইমপোর্ট করা জরুরি
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -13,31 +14,32 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _controller = PageController();
   bool isLastPage = false;
 
+  // অনবোর্ডিং শেষ হওয়ার ফ্ল্যাগ সেভ করার ফাংশন
+  Future<void> _finishOnboarding(BuildContext context) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('seenOnboarding', true);
+    Navigator.pushReplacementNamed(context, '/login');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F111A), // ড্যাশবোর্ডের থিম কালার
+      backgroundColor: const Color(0xFF0F111A),
       body: SafeArea(
         child: Column(
           children: [
-            // লোগো সেকশন: বড় লোগো এবং ফিক্সড হাইট
             SizedBox(
-              height: 180, // লোগোর জন্য বরাদ্দ জায়গা
+              height: 180,
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.only(top: 20),
                   child: FittedBox(
                     fit: BoxFit.contain,
-                    child: Image.asset(
-                      'assets/logo_1.png',
-                      width: 300,
-                    ), // লোগোর সাইজ বাড়ানো হয়েছে
+                    child: Image.asset('assets/logo_1.png', width: 300),
                   ),
                 ),
               ),
             ),
-
-            // পেজ ভিউ
             Expanded(
               child: PageView(
                 controller: _controller,
@@ -66,8 +68,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ],
               ),
             ),
-
-            // ইন্ডিকেটর
             SmoothPageIndicator(
               controller: _controller,
               count: 3,
@@ -79,16 +79,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ),
             ),
             const SizedBox(height: 40),
-
-            // বাটন এরিয়া
             Padding(
               padding: const EdgeInsets.fromLTRB(30, 0, 30, 50),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   TextButton(
-                    onPressed: () =>
-                        Navigator.pushReplacementNamed(context, '/login'),
+                    onPressed: () => _finishOnboarding(context),
                     child: const Text(
                       "Skip",
                       style: TextStyle(color: Colors.white54, fontSize: 16),
@@ -97,7 +94,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ElevatedButton(
                     onPressed: () {
                       if (isLastPage) {
-                        Navigator.pushReplacementNamed(context, '/login');
+                        _finishOnboarding(context);
                       } else {
                         _controller.nextPage(
                           duration: const Duration(milliseconds: 300),
@@ -138,8 +135,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         children: [
           Expanded(child: Image.asset(image, fit: BoxFit.contain)),
           const SizedBox(height: 40),
-
-          // গ্লাস ইফেক্ট বক্স
           ClipRRect(
             borderRadius: BorderRadius.circular(25),
             child: BackdropFilter(

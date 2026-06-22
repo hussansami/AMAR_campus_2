@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class StudentResourcePage extends StatefulWidget {
@@ -45,38 +46,79 @@ class _StudentResourcePageState extends State<StudentResourcePage> {
     }
   }
 
-  Future<void> _openOrDownloadFile(String? urlString, String title) async {
-    if (urlString == null || urlString.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("File URL not found!"),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
+  void _showFilePreview(String url, String title) {
+    // Google Docs Viewer ব্যবহার করে ফাইলটি অ্যাপের ভেতরে রেন্ডার করা হচ্ছে
+    final String previewUrl =
+        "https://docs.google.com/viewer?url=${Uri.encodeComponent(url)}&embedded=true";
 
-    final Uri url = Uri.parse(urlString);
-
-    try {
-      if (await canLaunchUrl(url)) {
-        await launchUrl(url, mode: LaunchMode.externalApplication);
-      } else {
-        throw 'Could not launch $urlString';
-      }
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Could not open file: $e"),
-          backgroundColor: Colors.red,
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        insetPadding: const EdgeInsets.all(10),
+        backgroundColor: const Color(0xFF0F111A),
+        child: Column(
+          children: [
+            // কাস্টম হেডার
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+              decoration: const BoxDecoration(color: Colors.black26),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert, color: Colors.white),
+                    color: Colors.grey[900],
+                    onSelected: (value) async {
+                      if (value == 'download') {
+                        // মেনু থেকে ডাউনলোডে ক্লিক করলে ফাইল ডাউনলোড হবে
+                        await launchUrl(
+                          Uri.parse(url),
+                          mode: LaunchMode.externalApplication,
+                        );
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      const PopupMenuItem(
+                        value: 'download',
+                        child: Text(
+                          "Download",
+                          style: TextStyle(color: Colors.white),
+                        ),
+                      ),
+                    ],
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, color: Colors.white),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+            ),
+            // ফাইল লোড করার ইন-অ্যাপ ওয়েবভিউ
+            Expanded(
+              child: InAppWebView(
+                initialUrlRequest: URLRequest(url: WebUri(previewUrl)),
+                initialSettings: InAppWebViewSettings(javaScriptEnabled: true),
+              ),
+            ),
+          ],
         ),
-      );
-    }
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    // Scaffold-এ কোনো floatingActionButton প্রপার্টি দেওয়া হয়নি, তাই বাটনটি থাকবে না।
     return Scaffold(
       backgroundColor: const Color(0xFF0F111A),
       appBar: AppBar(
@@ -112,7 +154,7 @@ class _StudentResourcePageState extends State<StudentResourcePage> {
           : _lectures.isEmpty
           ? const Center(
               child: Text(
-                "No lectures uploaded for this classroom.",
+                "No lectures uploaded.",
                 style: TextStyle(color: Colors.grey, fontSize: 16),
               ),
             )
@@ -150,14 +192,17 @@ class _StudentResourcePageState extends State<StudentResourcePage> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    onTap: () => _openOrDownloadFile(fileUrl, lectureTitle),
+                    // ফাইল ওপেন করার জন্য পপ-আপ কল করা হচ্ছে
+                    onTap: () => _showFilePreview(fileUrl, lectureTitle),
                     trailing: IconButton(
                       icon: const Icon(
                         Icons.file_download_rounded,
                         color: Colors.blueAccent,
                       ),
-                      onPressed: () =>
-                          _openOrDownloadFile(fileUrl, lectureTitle),
+                      onPressed: () => launchUrl(
+                        Uri.parse(fileUrl),
+                        mode: LaunchMode.externalApplication,
+                      ),
                     ),
                   ),
                 );

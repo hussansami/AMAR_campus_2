@@ -20,11 +20,19 @@ dependencies:
   printing: ^5.11.0
   math_expressions: ^2.7.0
   shared_preferences: ^2.3.0
+  flutter_inappwebview: ^6.0.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
+  flutter_launcher_icons: "^0.13.1"
+
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  image_path: "assets/launcher_icon.png"
+  min_sdk_android: 21
 
 flutter:
   uses-material-design: true
@@ -35,4 +43,4 @@ flutter:
     - assets/logo.png
     - assets/logo_1.png
     - assets/logo_3.png
-  
+
